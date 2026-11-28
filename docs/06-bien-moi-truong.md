@@ -151,6 +151,7 @@ Dùng cho `npm run dev:infra` (Docker Compose: MongoDB replica set, Mailpit). Kh
 | `GEMINI_API_KEY` | Tuỳ chọn (trống = LaviAgent tự chạy offline) | **Có** | Khoá Gemini cho nhận diện ảnh và chat LaviAgent; chỉ ở server | Google AI Studio → Get API key (`docs/07` §7) | Dev và prod nên là hai khoá (hai project) | `AIza-gia-khoa` |
 | `GEMINI_THINKING` | Tuỳ chọn (mặc định `low`) | Không | Mức "suy nghĩ" của Gemini cho chat và phân tích ảnh: `off`, `minimal`, `low`, `medium`, `high`. Thấp = nhanh hơn. Gemini 2.5 dùng ngân sách token (`off` = 0), đời sau dùng mức; có model từ chối `minimal` (HTTP 400, log ghi rõ) | Tự đặt | Như nhau | `low` |
 | `LAVIAGENT_DEMO_VO_SO` | Tuỳ chọn (mặc định `false`) | Không | **Chỉ khi thuyết trình**: mọi ảnh được "nhận diện" là vỏ sò (không gọi Gemini), chat vẫn là AI thật. Độc lập với `LAVIAGENT_DEMO_MODE`. **Phải tắt khi deploy thật**; server log cảnh báo lúc khởi động khi bật (`docs/07` §4.4) | Tự đặt | Prod: `false` | `true` |
+| `GEMINI_FALLBACK_MODEL` | Tuỳ chọn (trống = không dùng) | Không | Model Gemini dự phòng, thử **một lần** khi `GEMINI_MODEL` lỗi 429/5xx hoặc quá chậm trước chữ đầu tiên (chat, 8 giây) hay khi phân tích ảnh lỗi (5 giây). Trùng `GEMINI_MODEL` thì bị bỏ qua (log cảnh báo). Log ghi model thật đã trả lời (`docs/07` §3) | Tự đặt | Như nhau | `gemini-3.5-flash-lite` |
 | `GEMINI_MODEL` | Tuỳ chọn (mặc định `gemini-3.8-flash`) | Không | Tên model Gemini. Tên thay đổi theo thời gian (model cũ trả 404 cho người dùng mới): kiểm tra bằng endpoint list models, `docs/07` §7. Bị giới hạn tần suất thì đổi sang bản Flash-Lite | Tự đặt | Như nhau | `gemini-3.5-flash-lite` |
 
 ## `apps/admin`: `apps/admin/.env.local`
@@ -227,6 +228,9 @@ Dùng cho `npm run dev:infra` (Docker Compose: MongoDB replica set, Mailpit). Kh
 | `WEB_APP_URL` | Bắt buộc | Không | Địa chỉ `web` để gọi `/api/revalidate` sau khi xuất bản Cẩm nang | Tự đặt | Prod: `https://lavieco.io.vn` | `http://localhost:3000` |
 | `REVALIDATE_SECRET` | Bắt buộc | **Có** | Bí mật HMAC, **cùng giá trị** với `REVALIDATE_SECRET` của `web` (và program-service) | `npm run keys:generate` | Như trên | base64 32 byte |
 | `HANDBOOK_UPLOAD_DIR` | Tuỳ chọn (mặc định thư mục tạm của hệ điều hành) | Không | Nơi chứa file PDF/ảnh Cẩm nang đang chờ nhập (xoá sau khi nhập, muộn nhất 24 giờ) | Tự đặt | Prod: volume Docker `/var/lib/lavieco/handbook-uploads` | (để trống) |
+| `GEMINI_API_KEY` | Tuỳ chọn (trống = tắt tìm kiếm theo nghĩa) | **Có** | Khoá Gemini để nhúng (embedding) các trang Cẩm nang đã xuất bản và câu hỏi của LaviAgent (ADR-0031). Trống: không lập chỉ mục, route tìm kiếm trả 503, `web` tìm theo từ khoá | Google AI Studio, **project riêng**, không dùng chung khoá chat của `web` | Dev và prod hai project | `AIza-gia-khoa` |
+| `HANDBOOK_EMBEDDING_MODEL` | Tuỳ chọn (mặc định `gemini-embedding-2`) | Không | Model embedding cho cả đoạn văn và câu hỏi (phải giống nhau). Đổi model phải lập chỉ mục lại: `npm run handbook:rag -w @lavieco/content-service -- reindex --force` | Tự đặt | Như nhau | `gemini-embedding-2` |
+| `HANDBOOK_RAG_MIN_SCORE` | Tuỳ chọn (mặc định `0.7`) | Không | Ngưỡng điểm (cosine 0–1): đoạn thấp hơn không đưa cho LaviAgent. Chỉnh theo kết quả `-- eval` | Tự đặt | Như nhau | `0.72` |
 
 ## `program-service`: `services/program-service/.env.local`
 
@@ -316,4 +320,5 @@ Dưới đây chỉ liệt kê các biến **mới** của hạ tầng triển k
 | 17/11/2026 | `identity-service`: `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | Thêm (thông báo đẩy cho staff, ADR-0027) | `feat/admin-pwa` |
 | 17/11/2026 | `identity-service`: `STAFF_REFRESH_TTL_HOURS` | Đổi mặc định `12` → `72` (phiên admin trượt 72 giờ, app cài trên điện thoại) | `feat/admin-pwa` |
 | 19/11/2026 | `content-service`: `IDENTITY_SERVICE_URL`, `SERVICE_TOKEN_PRIVATE_JWK`, `WEB_APP_URL`, `REVALIDATE_SECRET`, `HANDBOOK_UPLOAD_DIR`; `content-service` `SERVICE_TOKEN_TRUSTED_KEYS` thêm `web`; `identity-service` `SERVICE_TOKEN_TRUSTED_KEYS` thêm `content-service` | Thêm | Cẩm nang Xanh số (ADR-0029), `feat/handbook-data-upload-admin` |
+| 28/11/2026 | `web`: `GEMINI_FALLBACK_MODEL`; `content-service`: `GEMINI_API_KEY`, `HANDBOOK_EMBEDDING_MODEL`, `HANDBOOK_RAG_MIN_SCORE` | Thêm (model dự phòng của LaviAgent; RAG Cẩm nang, ADR-0031) | `feat/web-laviagent-stream-rag` |
 | 20/11/2026 | `program-service`: `SALES_SHEET_ID`, `SALES_SHEET_SERVICE_ACCOUNT_EMAIL`, `SALES_SHEET_PRIVATE_KEY`, `SALES_SHEET_SYNC_MINUTES` | Thêm (đồng bộ Google Sheet chỉ-xem của sổ đơn hàng, ADR-0030) | `feat/program-service-sales-orders` |
