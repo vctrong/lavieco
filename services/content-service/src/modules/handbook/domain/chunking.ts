@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { HANDBOOK_RAG, type HandbookAccessLevel } from "@lavieco/shared/content";
 
 import { textIsMissing, type VersionRecord } from "./handbook";
+import { repairSplitSyllables } from "./vietnamese-text";
 
 /**
  * Passages of the published handbook for LaviAgent's semantic search (ADR-0031). A
@@ -28,7 +29,8 @@ export type PlannedChunk = {
 
 const SENTENCE_END = /[.!?…;:](?=\s)/g;
 
-const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+/** Folded whitespace, and syllables split by PDF extraction joined back ("chiế c"). */
+const normalize = (text: string) => repairSplitSyllables(text).replace(/\s+/g, " ").trim();
 
 /** Best cut in `text` for a piece starting at `start`: a sentence end, else a space. */
 function cutAt(text: string, start: number): number {

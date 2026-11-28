@@ -8,6 +8,7 @@ import {
 import type { HandbookRecord, VersionRecord } from "../domain/handbook";
 import { searchablePages, toPublicHandbook, toPublicPageDetail } from "../domain/public-view";
 import { searchPages } from "../domain/search";
+import { repairSplitSyllables } from "../domain/vietnamese-text";
 import { hashPreviewToken } from "./handbook-editor";
 import type { HandbookRepository } from "./ports/handbook-repository.port";
 import type { HandbookPreviewTokenRepository } from "./ports/preview-token-repository.port";
@@ -48,7 +49,8 @@ export class HandbookReader {
       number: cursor + i + 1,
       chapterTitle: chapters.get(page.chapterId) ?? "",
       title: page.title,
-      text: page.text,
+      // Same text as the reader shows: split syllables of older imports joined (ADR-0031).
+      text: repairSplitSyllables(page.text),
     }));
     const next = cursor + limit;
     return {

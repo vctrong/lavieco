@@ -176,3 +176,11 @@ describe("Atlas vector index definition", () => {
     expect(migration.VECTOR_INDEX.definition).toEqual(spec.definition);
   });
 });
+
+describe("passages of PDF text", () => {
+  it("join the syllables pdftotext split, so search matches real words", () => {
+    expect(splitPageText("Một chiế c vỏ sò, một nắ p chai.")).toEqual([
+      "Một chiếc vỏ sò, một nắp chai.",
+    ]);
+  });
+});

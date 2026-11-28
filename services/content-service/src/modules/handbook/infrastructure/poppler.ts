@@ -8,6 +8,7 @@ import {
   type PdfRenderer,
   type TextExtractor,
 } from "../application/ports/import-ports";
+import { repairSplitSyllables } from "../domain/vietnamese-text";
 
 /**
  * PDF pages through poppler-utils (ADR-0029): `pdfinfo`, `pdftoppm`, `pdftotext` run as
@@ -99,13 +100,16 @@ export class PopplerPdfRenderer implements PdfRenderer {
 
 /** Collapses the layout whitespace of `pdftotext` into readable lines. */
 export function tidyPdfText(raw: string): string {
-  return raw
+  const tidy = raw
     .replace(/\f/g, "\n")
     .split("\n")
     .map((line) => line.replace(/[ \t]+/g, " ").trim())
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  // Designed PDFs split syllables after double-marked vowels ("chiế c"): joined here,
+  // once spaces are single.
+  return repairSplitSyllables(tidy);
 }
 
 /**
