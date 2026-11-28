@@ -8,7 +8,11 @@ export const AUDIT_RECORD_JOB = "audit.record";
 
 /** Sensitive actions of content-service (docs/02 §9.7). `<object>.<action>`. */
 export type ContentAuditAction =
-  "handbook.publish" | "handbook.restore" | "handbook.import" | "handbook.draft_discard";
+  | "handbook.publish"
+  | "handbook.restore"
+  | "handbook.import"
+  | "handbook.draft_discard"
+  | "handbook.reindex";
 
 export type AuditEntry = {
   action: ContentAuditAction;

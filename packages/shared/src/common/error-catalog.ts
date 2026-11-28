@@ -154,6 +154,10 @@ export const ERROR_CATALOG = {
   },
   "handbook.not_published": { status: 404, title: "The handbook is not published yet" },
   "handbook.preview_invalid": { status: 404, title: "Preview link is invalid or expired" },
+  "handbook.search_unavailable": {
+    status: 503,
+    title: "Semantic search of the handbook is off or unreachable; use keyword search",
+  },
 
   "event_type.name_taken": { status: 409, title: "An event type with this name already exists" },
 

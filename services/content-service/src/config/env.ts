@@ -36,6 +36,19 @@ export const contentEnvSchema = baseServiceEnvSchema.extend({
   REVALIDATE_SECRET: z.string().refine((value) => Buffer.from(value, "base64").length >= 32, {
     message: "Expected base64 of at least 32 bytes",
   }),
+  /**
+   * Gemini key for LaviAgent's handbook passages (ADR-0031): embeds the published pages
+   * and each question. Its own Google Cloud project, separate from web's chat key.
+   * Empty: no index, the search route answers 503 and web uses keyword search.
+   */
+  GEMINI_API_KEY: z.string().default(""),
+  /**
+   * Embedding model for passages AND questions (they must match). Changing it means a
+   * full re-index: `npm run handbook:rag -w @lavieco/content-service -- reindex --force`.
+   */
+  HANDBOOK_EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-2"),
+  /** Passages scoring below this (cosine, 0–1) are not given to LaviAgent. Tune with the eval. */
+  HANDBOOK_RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.7),
 });
 
 export type ContentEnv = z.infer<typeof contentEnvSchema>;

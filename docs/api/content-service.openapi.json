@@ -4286,6 +4286,101 @@
         ]
       }
     },
+    "/internal/v1/handbook/index": {
+      "get": {
+        "operationId": "HandbookIndexAdminController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "embeddingModel": {
+                      "type": "string"
+                    },
+                    "versionNumber": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
+                    "publishedVersionNumber": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
+                    "pages": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "chunks": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "indexedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "embeddingModel",
+                    "versionNumber",
+                    "publishedVersionNumber",
+                    "pages",
+                    "chunks",
+                    "indexedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How many passages of which version LaviAgent can search",
+        "tags": [
+          "handbook"
+        ]
+      }
+    },
+    "/internal/v1/handbook/index/rebuild": {
+      "post": {
+        "operationId": "HandbookIndexAdminController_rebuild",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Re-embed every passage of the published version (outbox, audited)",
+        "tags": [
+          "handbook"
+        ]
+      }
+    },
     "/internal/v1/handbook/uploads": {
       "post": {
         "operationId": "HandbookImportsController_createUpload",
@@ -5964,6 +6059,117 @@
           }
         ],
         "summary": "Text of every published page, paged (for LaviAgent's index later)",
+        "tags": [
+          "handbook"
+        ]
+      }
+    },
+    "/internal/v1/published-handbook/passages/search": {
+      "post": {
+        "operationId": "HandbookPublicController_passages",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "material": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "limit": {
+                    "default": 5,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "versionNumber": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
+                    "passages": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pageKey": {
+                            "type": "string",
+                            "pattern": "^[0-9a-hjkmnp-tv-z]{8}$"
+                          },
+                          "pageNumber": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991
+                          },
+                          "chapterTitle": {
+                            "type": "string"
+                          },
+                          "pageTitle": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "score": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "pageKey",
+                          "pageNumber",
+                          "chapterTitle",
+                          "pageTitle",
+                          "text",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "versionNumber",
+                    "passages"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "LaviAgent: passages closest to a question (vector search, 503 when off)",
         "tags": [
           "handbook"
         ]

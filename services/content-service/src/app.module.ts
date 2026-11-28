@@ -15,7 +15,12 @@ import {
 
 import { mediaRootFolder, type ContentEnv } from "./config/env";
 import { ContentAuditModule, type AuditSink } from "./modules/audit";
-import { HandbookModule, type PdfRenderer, type TextExtractor } from "./modules/handbook";
+import {
+  HandbookModule,
+  type Embedder,
+  type PdfRenderer,
+  type TextExtractor,
+} from "./modules/handbook";
 import { CloudinaryMediaStorage, MediaModule, type MediaStorage } from "./modules/media";
 import { ContentOutboxModule, createWebRevalidator } from "./modules/outbox";
 import { StaffAlertsModule, type StaffAlertSink } from "./modules/staff-alerts";
@@ -38,6 +43,8 @@ export type AppOverrides = {
   textExtractor?: TextExtractor;
   runHandbookWorker?: boolean;
   handbookUploadDir?: string;
+  /** Tests embed with a fake instead of Gemini. */
+  embedder?: Embedder;
 };
 
 const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
@@ -100,6 +107,12 @@ export class AppModule {
             secret: env.REVALIDATE_SECRET,
             ...(overrides.revalidateFetch ? { fetchImpl: overrides.revalidateFetch } : {}),
           }),
+          rag: {
+            apiKey: env.GEMINI_API_KEY,
+            embeddingModel: env.HANDBOOK_EMBEDDING_MODEL,
+            minScore: env.HANDBOOK_RAG_MIN_SCORE,
+            ...(overrides.embedder ? { embedder: overrides.embedder } : {}),
+          },
           ...(overrides.pdfRenderer ? { renderer: overrides.pdfRenderer } : {}),
           ...(overrides.textExtractor ? { extractor: overrides.textExtractor } : {}),
         }),
