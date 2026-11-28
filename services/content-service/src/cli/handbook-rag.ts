@@ -119,8 +119,12 @@ async function stats(rag: HandbookRag, db: Db) {
   }
   const version = await db
     .collection("handbook_versions")
-    .findOne({ _id: handbook.publishedVersionId }, { projection: { number: 1, "pages.text": 1 } });
-  const pages = (version?.pages as { text?: string }[] | undefined) ?? [];
+    .findOne(
+      { _id: handbook.publishedVersionId },
+      { projection: { number: 1, "pages.key": 1, "pages.title": 1, "pages.text": 1 } },
+    );
+  const pages =
+    (version?.pages as { key?: string; title?: string; text?: string }[] | undefined) ?? [];
   const chars = pages.map((page) => (page.text ?? "").replace(/\s+/g, " ").trim().length);
   const total = chars.reduce((sum, value) => sum + value, 0);
   out(`published version ${String(version?.number)}: ${pages.length} pages`);
@@ -131,6 +135,11 @@ async function stats(rag: HandbookRag, db: Db) {
   // Vietnamese runs at roughly 3–4 characters per token in Gemini's tokenizer.
   out(
     `embedding input: about ${Math.round(total / 4)}–${Math.round(total / 3)} tokens per full index`,
+  );
+  // Page keys and titles, to label the eval questions (public text, no personal data).
+  out("pages (number · key · title · characters):");
+  pages.forEach((page, index) =>
+    out(`  ${index + 1} · ${page.key ?? "?"} · ${page.title ?? ""} · ${chars[index] ?? 0}`),
   );
 }
 

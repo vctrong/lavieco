@@ -230,7 +230,7 @@ Dùng cho `npm run dev:infra` (Docker Compose: MongoDB replica set, Mailpit). Kh
 | `HANDBOOK_UPLOAD_DIR` | Tuỳ chọn (mặc định thư mục tạm của hệ điều hành) | Không | Nơi chứa file PDF/ảnh Cẩm nang đang chờ nhập (xoá sau khi nhập, muộn nhất 24 giờ) | Tự đặt | Prod: volume Docker `/var/lib/lavieco/handbook-uploads` | (để trống) |
 | `GEMINI_API_KEY` | Tuỳ chọn (trống = tắt tìm kiếm theo nghĩa) | **Có** | Khoá Gemini để nhúng (embedding) các trang Cẩm nang đã xuất bản và câu hỏi của LaviAgent (ADR-0031). Trống: không lập chỉ mục, route tìm kiếm trả 503, `web` tìm theo từ khoá | Google AI Studio, **project riêng**, không dùng chung khoá chat của `web` | Dev và prod hai project | `AIza-gia-khoa` |
 | `HANDBOOK_EMBEDDING_MODEL` | Tuỳ chọn (mặc định `gemini-embedding-2`) | Không | Model embedding cho cả đoạn văn và câu hỏi (phải giống nhau). Đổi model phải lập chỉ mục lại: `npm run handbook:rag -w @lavieco/content-service -- reindex --force` | Tự đặt | Như nhau | `gemini-embedding-2` |
-| `HANDBOOK_RAG_MIN_SCORE` | Tuỳ chọn (mặc định `0.7`) | Không | Ngưỡng điểm (cosine 0–1): đoạn thấp hơn không đưa cho LaviAgent. Chỉnh theo kết quả `-- eval` | Tự đặt | Như nhau | `0.72` |
+| `HANDBOOK_RAG_MIN_SCORE` | Tuỳ chọn (mặc định `0.8`) | Không | Ngưỡng điểm: đoạn thấp hơn không đưa cho LaviAgent. Atlas báo điểm cosine dạng (1 + cos)/2 nên điểm dồn cao: câu ngoài lề ~0,75–0,77, trang đúng ≥ 0,82 (sách mẫu 28/11/2026). Chỉnh theo kết quả `-- eval` | Tự đặt | Như nhau | `0.82` |
 
 ## `program-service`: `services/program-service/.env.local`
 

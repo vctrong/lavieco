@@ -47,8 +47,12 @@ export const contentEnvSchema = baseServiceEnvSchema.extend({
    * full re-index: `npm run handbook:rag -w @lavieco/content-service -- reindex --force`.
    */
   HANDBOOK_EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-2"),
-  /** Passages scoring below this (cosine, 0–1) are not given to LaviAgent. Tune with the eval. */
-  HANDBOOK_RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.7),
+  /**
+   * Passages scoring below this are not given to LaviAgent. Atlas reports cosine as
+   * (1 + cos) / 2, so scores bunch up high: on the sample book (28/11/2026) unrelated
+   * questions scored 0.75–0.77 and correct pages 0.82+. Re-tune with the eval on the real book.
+   */
+  HANDBOOK_RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.8),
 });
 
 export type ContentEnv = z.infer<typeof contentEnvSchema>;
