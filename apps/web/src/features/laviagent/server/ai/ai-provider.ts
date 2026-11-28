@@ -28,7 +28,16 @@ export type ImageInput = {
   bytes: Uint8Array;
 };
 
-export type CallOptions = { signal: AbortSignal };
+export type CallOptions = {
+  signal: AbortSignal;
+  /**
+   * Told which model actually answered, for the outcome log (a fallback model may take
+   * over, docs/07 §3). Optional: providers with a single model may never call it.
+   */
+  onModel?: (model: string, isFallback: boolean) => void;
+  /** Token counts of a finished chat answer, for the log (whether the prompt cache hit). */
+  onUsage?: (usage: { cachedInputTokens: number | undefined }) => void;
+};
 
 /** One turn of the conversation, provider-neutral. Only the latest user turn keeps its image. */
 export type ChatTurn = {

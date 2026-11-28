@@ -8,6 +8,7 @@ import type {
   detectedMaterialSchema,
   difficultySchema,
   fallbackAnswerSchema,
+  handbookSourcesSchema,
   ideaSchema,
   kitSchema,
   materialIdSchema,
@@ -47,9 +48,21 @@ export type AgentDataTypes = {
   analysis: { material: MaterialId; source: AnalysisSource; result: ClassifyResult | null };
   hazard: { result: ClassifyResult };
   picker: { reason: PickReason };
+  /**
+   * Sent by the server with an answer: the handbook pages it was given. Only these may
+   * become `[[trang:<key>]]` chips, so the model cannot link a page that does not exist.
+   */
+  sources: HandbookSources;
 };
 
+export type HandbookSources = z.infer<typeof handbookSourcesSchema>;
+
 /** Marks answers written in advance (chips while the AI is unavailable). */
-export type AgentMessageMetadata = { fallback?: boolean };
+export type AgentMessageMetadata = {
+  /** A written answer from fallback-answers.json, not the model. */
+  fallback?: boolean;
+  /** The model stopped at its output cap: the bubble says the answer was cut. */
+  truncated?: boolean;
+};
 
 export type AgentMessage = UIMessage<AgentMessageMetadata, AgentDataTypes>;

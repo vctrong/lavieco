@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { classifyResultSchema, materialIdSchema } from "../schemas";
+import { classifyResultSchema, handbookSourcesSchema, materialIdSchema } from "../schemas";
 import type { AgentMessage, MaterialId } from "../types";
 
 /**
@@ -72,6 +72,7 @@ const storedPartSchema = z.union([
   }),
   z.object({ type: z.literal("data-hazard"), data: z.object({ result: classifyResultSchema }) }),
   z.object({ type: z.literal("data-picker"), data: z.object({ reason: pickReasonSchema }) }),
+  z.object({ type: z.literal("data-sources"), data: handbookSourcesSchema }),
 ]);
 
 const storedMessageSchema = z.object({
@@ -83,7 +84,9 @@ const storedMessageSchema = z.object({
       return parsed.success ? [parsed.data] : [];
     }),
   ),
-  metadata: z.object({ fallback: z.boolean().optional() }).optional(),
+  metadata: z
+    .object({ fallback: z.boolean().optional(), truncated: z.boolean().optional() })
+    .optional(),
 });
 
 export const storedConversationSchema = z.object({

@@ -161,7 +161,19 @@ export const TEXT = {
       attachmentAlt: "Ảnh bạn sắp gửi",
       sentImageAlt: "Ảnh món đồ bạn đã gửi",
       suggestionsLabel: "Câu hỏi gợi ý",
-      typing: "LaviAgent đang trả lời…",
+      /** While waiting for the first word; each line after STATUS_LINE_STEPS_MS. */
+      statusLine: [
+        "LaviAgent đang đọc câu hỏi…",
+        "LaviAgent đang tìm ý tưởng phù hợp…",
+        "Mạng hơi chậm, bạn chờ mình chút nhé…",
+      ],
+      newMessages: "Tin mới",
+      retry: "Thử lại",
+      retryHint: "Câu trả lời chưa tới được.",
+      truncatedNote:
+        "Câu trả lời hơi dài nên bị cắt bớt. Bạn nhắn “nói tiếp” để xem phần còn lại nhé.",
+      handbookChip: (number: number) => `Cẩm nang · Trang ${number}`,
+      handbookChipHint: "Mở trang Cẩm nang",
       stop: "Dừng",
       tooLong: (max: number) => `Tin nhắn dài quá, bạn rút gọn dưới ${max} ký tự nhé.`,
       errors: {

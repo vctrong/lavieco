@@ -17,6 +17,12 @@ const facts = (overrides: Partial<StreamFacts>): StreamFacts => ({
 });
 
 describe("classifyStreamEnd", () => {
+  it("reports an answer cut at the output cap, and warns about it", () => {
+    expect(classifyStreamEnd(facts({ sawText: true, truncated: true }))).toBe("truncated");
+    expect(classifyStreamEnd(facts({ sawText: true }))).toBe("completed");
+    expect(outcomeLevel("truncated")).toBe("warn");
+  });
+
   it("separates a visitor's stop from a server timeout", () => {
     expect(classifyStreamEnd(facts({ aborted: true, clientAborted: true }))).toBe("stopped");
     expect(

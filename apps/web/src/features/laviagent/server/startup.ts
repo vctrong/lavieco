@@ -23,6 +23,11 @@ export function logLaviagentStartup() {
       defaultModel: DEFAULT_GEMINI_MODEL,
     });
   }
+  if (env.GEMINI_FALLBACK_MODEL === env.GEMINI_MODEL) {
+    logWarn("laviagent GEMINI_FALLBACK_MODEL equals GEMINI_MODEL: no fallback is used", {
+      model: env.GEMINI_MODEL,
+    });
+  }
   if (env.LAVIAGENT_DEMO_VO_SO) {
     logWarn(
       "laviagent LAVIAGENT_DEMO_VO_SO is ON: every photo is analysed as a seashell. Pitch only, turn it off in production",

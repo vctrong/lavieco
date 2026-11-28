@@ -19,7 +19,11 @@ export type ContextPassage = {
   /** Shown to the model as the citation label, e.g. "Ý tưởng: chau-cay-tu-duong". */
   source: string;
   text: string;
+  /** Set for handbook passages: the page the model may cite as `[[trang:<key>]]`. */
+  page?: HandbookPageRef;
 };
+
+export type HandbookPageRef = { key: string; number: number; title: string };
 
 /** What the chat prompt is built from. */
 export type ChatKnowledge = {
