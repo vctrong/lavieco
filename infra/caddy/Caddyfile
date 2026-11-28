@@ -23,7 +23,10 @@
 # permissions-policy and their own framing rules: apps/*/src/proxy.ts). No access log:
 # it would store visitor IPs and the order-link tokens in /ve/[token] URLs.
 (edge) {
-	encode zstd gzip
+	# LaviAgent answers are an SSE stream (text/event-stream): compressing it makes the
+	# encoder hold words back until its buffer fills, so the reply arrives in bursts.
+	@compressible not path /api/laviagent/*
+	encode @compressible zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		-Server
@@ -46,6 +49,12 @@ lavieco.io.vn {
 	# Largest body on web: an avatar (2 MB, MEDIA_LIMITS in @lavieco/shared) as multipart.
 	request_body {
 		max_size 4MB
+	}
+	# LaviAgent streams: every chunk goes out as soon as web writes it (no proxy buffer).
+	@agent path /api/laviagent/*
+	reverse_proxy @agent web:3000 {
+		import upstream_headers
+		flush_interval -1
 	}
 	reverse_proxy web:3000 {
 		import upstream_headers
