@@ -79,8 +79,12 @@ export const CHAT_TIMEOUT_MS = 30_000;
  */
 export const CHAT_PRIMARY_FIRST_CHUNK_MS = 8_000;
 export const ANALYZE_PRIMARY_DEADLINE_MS = 5_000;
-/** Word-by-word release of the stream, so the text flows instead of arriving in bursts. */
-export const CHAT_SMOOTH_DELAY_MS = 15;
+/**
+ * Word-by-word release of the stream (~30 words/s). Gemini Flash writes a whole answer in
+ * about a second once it has thought (measured 28/11/2026), so at 15 ms the answer looked
+ * printed at once; 30 ms reads as typing and a 150-word answer still lands in ~5 s.
+ */
+export const CHAT_SMOOTH_DELAY_MS = 30;
 /** The "LaviAgent đang…" status line changes wording after these waits. */
 export const STATUS_LINE_STEPS_MS = [3_000, 8_000] as const;
 /**
