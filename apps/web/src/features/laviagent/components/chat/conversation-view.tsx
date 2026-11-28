@@ -244,7 +244,6 @@ export function ConversationView({
               dragging={dragging}
               onOpenCamera={openCamera}
               onOpenGallery={openGallery}
-              onPickMaterial={(material) => controls.pickMaterial(material)}
               onPickSample={controls.pickSample}
               onAsk={controls.ask}
             />
