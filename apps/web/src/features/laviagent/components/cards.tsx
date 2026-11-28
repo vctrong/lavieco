@@ -307,7 +307,10 @@ export function PickerCard({
           </section>
           <section>
             <h4 className="mb-3 font-display text-lg text-deep-blue">{t.picker.orSamples}</h4>
-            <SampleGallery materials={catalog.materials} onPick={actions.onPickSample} />
+            <SampleGallery
+              materials={catalog.materials.filter((material) => material.sample.listed)}
+              onPick={actions.onPickSample}
+            />
           </section>
         </>
       )}

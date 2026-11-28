@@ -63,6 +63,12 @@ export const materialSchema = z.object({
     shape: z.string().min(1),
     condition: z.string().min(1),
     confidence: z.number().min(0).max(1),
+    /**
+     * Offered as a sample photo. False hides it from the sample rows only (the material is
+     * still recognised): glass was taken out because broken glass is a hazard and a glass
+     * sample invites cutting or breaking it (28/11/2026).
+     */
+    listed: z.boolean().default(true),
   }),
 });
 

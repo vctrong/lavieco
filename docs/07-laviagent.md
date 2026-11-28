@@ -124,7 +124,7 @@ Mini card "Gợi ý từ LaviAgent" trên trang sản phẩm/KIT: **chưa làm**
 
 Mọi tệp ở `apps/web/src/features/laviagent/data/` đều được kiểm tra bằng Zod lúc build và bằng test `catalog.spec.ts` (`npx turbo run test --filter=@lavieco/web`). Sửa sai định dạng thì build/test báo lỗi, không lọt ra người xem.
 
-- `materials.json`: 5 vật liệu cố định (`plastic_bottle`, `aluminum_can`, `paper_box`, `glass_jar`, `shell`). Thêm vật liệu mới cần sửa `MATERIAL_IDS` trong `schemas.ts` và prompt phân loại.
+- `materials.json`: 5 vật liệu cố định (`plastic_bottle`, `aluminum_can`, `paper_box`, `glass_jar`, `shell`). Thêm vật liệu mới cần sửa `MATERIAL_IDS` trong `schemas.ts` và prompt phân loại. `sample.listed: false` ẩn ảnh mẫu của một vật liệu khỏi các hàng ảnh mẫu (vật liệu vẫn được nhận diện): thủy tinh đang ẩn từ 28/11/2026 vì thủy tinh vỡ là đồ nguy hại.
 - `ideas.json`: `id` là slug URL (không đổi sau khi đã chia sẻ), `difficulty` ∈ `easy|medium|advanced`, `kitId` phải có trong `kits.json`. Mỗi vật liệu 2–3 ý tưởng (test kiểm tra).
 - `kits.json`: giá là số nguyên VND, hiển thị kèm "Giá tham khảo; giá chốt do đội LAVIECO xác nhận" (BR-10).
 - `fallback-answers.json`: chip gợi ý + câu trả lời viết sẵn; được dùng thẻ `[[idea:<id>]]`, `[[kit:<id>]]` (test kiểm tra id có thật).
@@ -133,7 +133,7 @@ Mọi tệp ở `apps/web/src/features/laviagent/data/` đều được kiểm t
 
 | Tệp | Tỉ lệ | Kích thước khuyến nghị |
 |---|---|---|
-| `public/images/laviagent/samples/plastic-bottle.jpg`, `aluminum-can.jpg`, `paper-box.jpg`, `glass-jar.jpg`, `shell.jpg` | 4:5 dọc | 800 × 1000 px, ≤ 200 KB |
+| `public/images/laviagent/samples/*-photo.jpg` (ảnh chụp thật của chai nhựa, lon nhôm, hộp giấy, vỏ sò, từ 28/11/2026; bản minh hoạ cũ không đuôi `-photo` được giữ cho lịch sử trò chuyện đã lưu, và `glass-jar.jpg` đang ẩn) | 4:5 dọc | 800 × 1000 px, ≤ 200 KB; hiển thị cắt vuông ở màn mở đầu nên đặt món đồ ở giữa |
 | `public/images/laviagent/ideas/<id ý tưởng>.jpg` (13 tệp, tên = `id` trong `ideas.json`, riêng `ong-but-chu-heo.jpg`) | 4:3 | 1200 × 900 px, ≤ 250 KB |
 | `public/images/laviagent/kits/<id KIT>.jpg` (4 tệp) | 16:10 | 1200 × 750 px, ≤ 250 KB |
 | Ảnh từng bước (tuỳ chọn, trường `steps[].image`) | 16:10 | 1200 × 750 px |

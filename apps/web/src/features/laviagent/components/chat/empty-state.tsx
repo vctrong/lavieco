@@ -76,29 +76,31 @@ export function EmptyState({
           <h2 id="laviagent-samples" className="text-sm font-medium text-charcoal/80">
             {t.home.samplesTitle}
           </h2>
-          <ul className="mt-3 grid grid-cols-5 gap-2 sm:gap-3">
-            {catalog.materials.map((material) => (
-              <li key={material.id} className="min-w-0">
-                <button
-                  type="button"
-                  onClick={() => onPickSample(material)}
-                  className="group w-full rounded-2xl text-center outline-offset-2"
-                >
-                  <span className="relative block aspect-square overflow-hidden rounded-2xl border border-hairline bg-mint-mist">
-                    <Image
-                      src={material.sample.image}
-                      alt={material.sample.alt}
-                      fill
-                      sizes="(min-width: 640px) 96px, 18vw"
-                      className="object-cover transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                    />
-                  </span>
-                  <span className="mt-1.5 block text-xs leading-tight text-deep-blue group-hover:text-emerald-ink">
-                    {material.name}
-                  </span>
-                </button>
-              </li>
-            ))}
+          <ul className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
+            {catalog.materials
+              .filter((material) => material.sample.listed)
+              .map((material) => (
+                <li key={material.id} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onPickSample(material)}
+                    className="group w-full rounded-2xl text-center outline-offset-2"
+                  >
+                    <span className="relative block aspect-square overflow-hidden rounded-2xl border border-hairline bg-mint-mist">
+                      <Image
+                        src={material.sample.image}
+                        alt={material.sample.alt}
+                        fill
+                        sizes="(min-width: 640px) 136px, 22vw"
+                        className="object-cover transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                      />
+                    </span>
+                    <span className="mt-1.5 block text-xs leading-tight text-deep-blue group-hover:text-emerald-ink">
+                      {material.name}
+                    </span>
+                  </button>
+                </li>
+              ))}
           </ul>
         </section>
 
