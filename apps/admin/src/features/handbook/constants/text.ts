@@ -217,6 +217,23 @@ export const TEXT = {
       draftWarning: "Đang có bản nháp. Khôi phục sẽ bỏ bản nháp đó.",
       restored: (n: number) => `Đã khôi phục, thành phiên bản ${n}.`,
     },
+    /** LaviAgent's index of the published book (ADR-0031). */
+    agentIndex: {
+      heading: "LaviAgent đọc Cẩm nang",
+      intro:
+        "Sau mỗi lần xuất bản, LaviAgent tự lập chỉ mục chữ của các trang để trả lời câu hỏi và dẫn về đúng trang. Chỉ cần lập lại khi kết quả có vẻ cũ.",
+      summary: (version: number, pages: number, chunks: number) =>
+        `Đang dùng phiên bản ${version}: ${pages} trang, ${chunks} đoạn.`,
+      indexedAt: (at: string) => `Cập nhật lần cuối: ${at}.`,
+      stale: (published: number) =>
+        `Chỉ mục chưa theo kịp phiên bản ${published} đang xuất bản. Nếu sau vài phút vẫn vậy, hãy lập lại.`,
+      never: "Chưa có chỉ mục. LaviAgent đang tìm theo từ khoá.",
+      off: "Tìm kiếm theo nghĩa đang tắt (content-service chưa có khoá Gemini). LaviAgent vẫn tìm theo từ khoá.",
+      model: (name: string) => `Mô hình: ${name}`,
+      rebuild: "Lập chỉ mục lại",
+      rebuilding: "Đang gửi…",
+      queued: "Đã xếp lịch lập chỉ mục lại. Vài phút nữa LaviAgent sẽ dùng bản mới.",
+    },
     errors: {
       session_expired: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
       forbidden: "Bạn không có quyền làm việc này.",
@@ -232,6 +249,8 @@ export const TEXT = {
       version_not_restorable: "Ảnh của phiên bản này đã được dọn, không khôi phục được.",
       upload_invalid: "File tải lên không hợp lệ hoặc chưa gửi xong.",
       file_type_invalid: "Chỉ nhận file PDF, hoặc ảnh JPG, PNG, WebP.",
+      search_unavailable: "Tìm kiếm theo nghĩa đang tắt nên chưa lập chỉ mục được.",
+      not_published: "Cẩm nang chưa được xuất bản.",
       unavailable: "Hệ thống đang bận. Thử lại sau ít phút.",
     },
     meta: { title: "Cẩm nang", history: "Lịch sử Cẩm nang" },

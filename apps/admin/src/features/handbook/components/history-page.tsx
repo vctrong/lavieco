@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FiRotateCcw } from "react-icons/fi";
 
-import type { HandbookOverview, HandbookVersionSummary } from "@lavieco/shared/content";
+import type {
+  HandbookIndexStatus,
+  HandbookOverview,
+  HandbookVersionSummary,
+} from "@lavieco/shared/content";
 import { CheckboxField, cn, useToast } from "@lavieco/ui";
 
 import { callAction } from "@/shared/call-action";
@@ -12,6 +16,7 @@ import { callAction } from "@/shared/call-action";
 import { restoreVersion } from "../actions/handbook";
 import { TEXT } from "../constants/text";
 import type { HandbookAbilities, HandbookFailure } from "../types";
+import { AgentIndexPanel } from "./agent-index-panel";
 import { HandbookHeader } from "./handbook-header";
 import { NotePanel } from "./note-panel";
 
@@ -38,9 +43,12 @@ const BADGE: Record<ReturnType<typeof statusOf>, string> = {
 export function HandbookHistoryPage({
   overview,
   abilities,
+  agentIndex = null,
 }: {
   overview: HandbookOverview;
   abilities: HandbookAbilities;
+  /** LaviAgent's index of the published book; null hides the panel. */
+  agentIndex?: HandbookIndexStatus | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -168,6 +176,7 @@ export function HandbookHistoryPage({
           </ol>
         )}
       </section>
+      {agentIndex ? <AgentIndexPanel status={agentIndex} canRebuild={abilities.publish} /> : null}
     </div>
   );
 }

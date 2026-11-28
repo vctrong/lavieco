@@ -1,7 +1,7 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 
 import { isServiceProblem } from "@lavieco/api-clients";
 import type { ErrorCode } from "@lavieco/shared";
@@ -36,6 +36,20 @@ export function loadHandbook(path = "/handbook") {
   return read(path, (token, id) => contentClient().getHandbook(token, id));
 }
 
+/** LaviAgent's index (ADR-0031); null when it cannot be read: the panel is then hidden. */
+export async function loadHandbookIndex(path = "/handbook/history") {
+  try {
+    return await read(path, (token, id) => contentClient().getHandbookIndex(token, id));
+  } catch (error) {
+    // A redirect to sign in again must go through, not be swallowed here.
+    unstable_rethrow(error);
+    adminLogger().warn("handbook index status unavailable", {
+      errorCode: isServiceProblem(error) ? error.code : "unavailable",
+    });
+    return null;
+  }
+}
+
 export function loadHandbookImports() {
   return read("/handbook", (token, id) => contentClient().listHandbookImports(token, id));
 }
@@ -55,6 +69,8 @@ const FAILURE_BY_CODE: Partial<Record<ErrorCode, HandbookFailure>> = {
   "handbook.version_not_restorable": "version_not_restorable",
   "handbook.upload_invalid": "upload_invalid",
   "handbook.file_type_invalid": "file_type_invalid",
+  "handbook.search_unavailable": "search_unavailable",
+  "handbook.not_published": "not_published",
 };
 
 /** Runs a call with the staff token; content-service checks `handbook:*` itself. */
