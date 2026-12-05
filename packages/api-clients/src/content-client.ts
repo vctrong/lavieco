@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import {
   handbookImportJobSchema,
+  handbookIndexStatusSchema,
+  handbookPassageSearchResultSchema,
   handbookOverviewSchema,
   handbookPreviewTokenSchema,
   handbookPublishResultSchema,
@@ -12,6 +14,7 @@ import {
   publicHandbookPageDetailSchema,
   publicHandbookSchema,
   type HandbookDraftCreate,
+  type HandbookPassageSearchRequest,
   type HandbookImportCreate,
   type HandbookPageUpdate,
   type HandbookPublishRequest,
@@ -92,6 +95,22 @@ export function createContentClient(options: ContentClientOptions) {
         path: `${V1}/handbook`,
         auth: user(accessToken),
         schema: handbookOverviewSchema,
+        requestId,
+      }),
+    /** LaviAgent's index of the published handbook (ADR-0031). */
+    getHandbookIndex: (accessToken: string, requestId?: string) =>
+      http.call({
+        method: "GET",
+        path: `${V1}/handbook/index`,
+        auth: user(accessToken),
+        schema: handbookIndexStatusSchema,
+        requestId,
+      }),
+    rebuildHandbookIndex: (accessToken: string, requestId?: string) =>
+      http.call({
+        method: "POST",
+        path: `${V1}/handbook/index/rebuild`,
+        auth: user(accessToken),
         requestId,
       }),
     startHandbookDraft: (accessToken: string, body: HandbookDraftCreate, requestId?: string) =>
@@ -245,6 +264,23 @@ export function createContentClient(options: ContentClientOptions) {
         schema: handbookSearchResultSchema,
         idempotent: true,
         requestId,
+      }),
+    /**
+     * LaviAgent (ADR-0031): passages closest to a question. A short timeout and no retry:
+     * the chat must not wait, web falls back to keyword search on any failure (503 too).
+     */
+    searchHandbookPassages: (
+      body: HandbookPassageSearchRequest,
+      options: { timeoutMs?: number; requestId?: string } = {},
+    ) =>
+      http.call({
+        method: "POST",
+        path: `${V1}/published-handbook/passages/search`,
+        auth: service,
+        body,
+        schema: handbookPassageSearchResultSchema,
+        ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+        requestId: options.requestId,
       }),
     getHandbookText: (cursor: number, limit: number, requestId?: string) =>
       http.call({

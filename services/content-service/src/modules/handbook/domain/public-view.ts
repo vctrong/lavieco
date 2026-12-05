@@ -10,6 +10,7 @@ import {
 
 import { textIsMissing, type PageRecord, type VersionRecord } from "./handbook";
 import type { SearchablePage } from "./search";
+import { repairSplitSyllables } from "./vietnamese-text";
 
 /**
  * Public shape of a published (or previewed) version (S3): only what a reader needs.
@@ -141,7 +142,8 @@ export function toPublicPageDetail(version: VersionRecord, key: string): PublicH
   };
   return {
     page: publicPage(page, index + 1, positionsOf(version)),
-    text: page.text,
+    // Books imported before the repair existed read correctly too (idempotent).
+    text: repairSplitSyllables(page.text),
     chapter: { id: chapter.id, slug: chapter.slug, title: chapter.title },
     book: { title: version.title, pageCount: version.pages.length, versionNumber: version.number },
     previous: link(index - 1),
@@ -155,6 +157,6 @@ export function searchablePages(version: Pick<VersionRecord, "pages">): Searchab
     number: i + 1,
     chapterId: page.chapterId,
     title: page.title,
-    text: page.text,
+    text: repairSplitSyllables(page.text),
   }));
 }

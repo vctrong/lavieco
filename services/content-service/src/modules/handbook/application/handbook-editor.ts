@@ -26,6 +26,7 @@ import {
   type VersionContent,
   type VersionRecord,
 } from "../domain/handbook";
+import { HANDBOOK_INDEX_JOB } from "./handbook-jobs";
 import type { HandbookRepository } from "./ports/handbook-repository.port";
 import type { HandbookPageMedia } from "./ports/page-media.port";
 import type { HandbookPreviewTokenRepository } from "./ports/preview-token-repository.port";
@@ -309,10 +310,15 @@ export class HandbookEditor {
     if (!moved) throw new DomainError("common.conflict");
   }
 
-  private announce(tx: TxContext, version: VersionRecord, restoredFrom: number | null) {
-    return this.outbox.enqueue(tx, {
+  /** Team alert + web cache, and LaviAgent's passages of the new version (ADR-0031). */
+  private async announce(tx: TxContext, version: VersionRecord, restoredFrom: number | null) {
+    await this.outbox.enqueue(tx, {
       type: HANDBOOK_PUBLISHED_JOB,
       payload: { versionId: version.id, restoredFrom },
+    });
+    await this.outbox.enqueue(tx, {
+      type: HANDBOOK_INDEX_JOB,
+      payload: { versionId: version.id, force: false },
     });
   }
 

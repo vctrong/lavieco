@@ -63,6 +63,12 @@ export const materialSchema = z.object({
     shape: z.string().min(1),
     condition: z.string().min(1),
     confidence: z.number().min(0).max(1),
+    /**
+     * Offered as a sample photo. False hides it from the sample rows only (the material is
+     * still recognised): glass was taken out because broken glass is a hazard and a glass
+     * sample invites cutting or breaking it (28/11/2026).
+     */
+    listed: z.boolean().default(true),
   }),
 });
 
@@ -144,13 +150,26 @@ export const analyzeResponseSchema = z.discriminatedUnion("status", [
   }),
 ]);
 
+/** A handbook page key (same alphabet as `handbookPageKeySchema` in @lavieco/shared). */
+export const handbookPageKeySchema = z.string().regex(/^[0-9a-hjkmnp-tv-z]{8}$/);
+
 /** What the page tells the chat route about what the visitor is looking at. */
 export const chatContextSchema = z.object({
   material: materialIdSchema.optional(),
   ideaId: idSchema.optional(),
   /** Key of the handbook page the visitor asked from (its text is loaded server side). */
-  handbookPage: z
-    .string()
-    .regex(/^[0-9a-hjkmnp-tv-z]{8}$/)
-    .optional(),
+  handbookPage: handbookPageKeySchema.optional(),
+});
+
+/** The handbook pages an answer was given (data part `data-sources`, docs/07 §3). */
+export const handbookSourcesSchema = z.object({
+  pages: z
+    .array(
+      z.object({
+        key: handbookPageKeySchema,
+        number: z.number().int().min(0),
+        title: z.string().max(200),
+      }),
+    )
+    .max(8),
 });

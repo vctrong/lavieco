@@ -6,5 +6,6 @@ export {
   handleHandbookChunk,
   loadHandbook,
   loadHandbookImports,
+  loadHandbookIndex,
 } from "./server/handbook";
 export type { HandbookAbilities } from "./types";

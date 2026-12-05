@@ -17,6 +17,7 @@ import {
 import { chatContextSchema, classifyResultSchema, materialIdSchema } from "../schemas";
 import { inferMaterial } from "../utils/infer-material";
 import { sniffImageType } from "../utils/sniff-image";
+import type { HandbookSources } from "../types";
 import type { ChatTurn, ImageInput } from "./ai/ai-provider";
 import { aiProvider } from "./ai/get-provider";
 import { staticData } from "./knowledge/catalog";
@@ -194,15 +195,27 @@ export async function handleChat(request: Request): Promise<Response> {
     clearTimeout(firstChunkTimer);
     clearTimeout(totalTimer);
   };
+  // Filled by the provider: the model that answered (a fallback may take over) and usage.
+  let answeredBy: { model: string; fallback: boolean } | null = null;
+  let cachedInputTokens: number | undefined;
   try {
     const stream = provider.chatStream(
       { instructions: buildChatInstructions(knowledge), turns, knowledge },
-      { signal: AbortSignal.any([timeouts.signal, request.signal]) },
+      {
+        signal: AbortSignal.any([timeouts.signal, request.signal]),
+        onModel: (model, fallback) => {
+          answeredBy = { model, fallback };
+        },
+        onUsage: (usage) => {
+          cachedInputTokens = usage.cachedInputTokens;
+        },
+      },
     );
     const headers = new Headers({ "cache-control": "no-store" });
     if (session.setCookie) headers.set("set-cookie", session.setCookie);
     return createUIMessageStreamResponse({
       stream: monitorStream(stream, {
+        sources: sourcesOf(knowledge),
         onFirstText: () => clearTimeout(firstChunkTimer),
         timeoutReason: () => (timeouts.signal.aborted ? String(timeouts.signal.reason) : null),
         clientAborted: () => request.signal.aborted,
@@ -210,10 +223,12 @@ export async function handleChat(request: Request): Promise<Response> {
           clearTimers();
           logOutcome("chat", {
             provider: provider.id,
-            model: provider.model,
+            model: answeredBy?.model ?? provider.model,
+            fallback: answeredBy?.fallback,
             outcome,
             firstChunkMs,
             totalMs: Date.now() - startedAt,
+            cachedInputTokens,
           });
         },
         startedAt,
@@ -238,6 +253,8 @@ const TIMEOUT_ERROR_TEXT = JSON.stringify({ status: "error", reason: "timeout" }
 function monitorStream(
   stream: ReadableStream<UIMessageChunk>,
   hooks: {
+    /** Sent right after the message starts, for the page chips. */
+    sources: HandbookSources;
     onFirstText: () => void;
     timeoutReason: () => string | null;
     clientAborted: () => boolean;
@@ -248,6 +265,8 @@ function monitorStream(
   let firstChunkMs: number | undefined;
   let sawError = false;
   let aborted = false;
+  let truncated = false;
+  let sentSources = hooks.sources.pages.length === 0;
   let ended = false;
   const end = () => {
     if (ended) return;
@@ -259,6 +278,7 @@ function monitorStream(
         aborted,
         timeoutReason: hooks.timeoutReason(),
         clientAborted: hooks.clientAborted(),
+        truncated,
       }),
       firstChunkMs,
     );
@@ -271,6 +291,7 @@ function monitorStream(
           hooks.onFirstText();
         }
         if (chunk.type === "error") sawError = true;
+        if (chunk.type === "finish" && chunk.finishReason === "length") truncated = true;
         if (chunk.type === "abort") {
           aborted = true;
           if (hooks.timeoutReason() && !hooks.clientAborted()) {
@@ -279,6 +300,10 @@ function monitorStream(
           }
         }
         controller.enqueue(chunk);
+        if (chunk.type === "start" && !sentSources) {
+          sentSources = true;
+          controller.enqueue({ type: "data-sources", data: hooks.sources });
+        }
       },
       flush: end,
     }),
@@ -319,5 +344,18 @@ async function gatherKnowledge(
     source.searchContext(question, material),
     context.handbookPage ? handbookPagePassage(context.handbookPage) : Promise.resolve(null),
   ]);
-  return { material, focusIdea, ideas, kits, passages: page ? [page, ...passages] : passages };
+  // The page being read comes first and is not repeated by the search results.
+  const others = page
+    ? passages.filter((passage) => passage.page?.key !== page.page?.key)
+    : passages;
+  return { material, focusIdea, ideas, kits, passages: page ? [page, ...others] : others };
+}
+
+/** The handbook pages given to the model: the only ones its answer may link as chips. */
+function sourcesOf(knowledge: ChatKnowledge): HandbookSources {
+  const pages = new Map<string, HandbookSources["pages"][number]>();
+  for (const passage of knowledge.passages) {
+    if (passage.page && !pages.has(passage.page.key)) pages.set(passage.page.key, passage.page);
+  }
+  return { pages: [...pages.values()].slice(0, 8) };
 }

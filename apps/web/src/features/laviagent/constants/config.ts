@@ -35,6 +35,9 @@ export const askAboutIdeaHref = (ideaId: string, conversationId?: string | null)
     ? conversationHref(conversationId)
     : `${LAVIAGENT_HREF}?${IDEA_PARAM}=${encodeURIComponent(ideaId)}`;
 
+/** A handbook page in reading mode (same route as features/handbook, which we may not import). */
+export const handbookPageHref = (key: string) => `/cam-nang/trang/${key}`;
+
 export const ANALYZE_ENDPOINT = "/api/laviagent/analyze";
 export const CHAT_ENDPOINT = "/api/laviagent/chat";
 
@@ -70,6 +73,30 @@ export const ANALYZE_WINDOW_MS = 10 * 60 * 1000;
 /** No first word from the model by then: it is stuck, give up (separate from the total). */
 export const CHAT_FIRST_CHUNK_TIMEOUT_MS = 15_000;
 export const CHAT_TIMEOUT_MS = 30_000;
+/**
+ * With GEMINI_FALLBACK_MODEL set, the first model gets this long (inside the timeouts
+ * above) for its first word, or for the whole photo analysis; then the fallback answers.
+ */
+export const CHAT_PRIMARY_FIRST_CHUNK_MS = 8_000;
+export const ANALYZE_PRIMARY_DEADLINE_MS = 5_000;
+/**
+ * Word-by-word release of the stream (~30 words/s). Gemini Flash writes a whole answer in
+ * about a second once it has thought (measured 28/11/2026), so at 15 ms the answer looked
+ * printed at once; 30 ms reads as typing and a 150-word answer still lands in ~5 s.
+ */
+export const CHAT_SMOOTH_DELAY_MS = 30;
+/** The "LaviAgent đang…" status line changes wording after these waits. */
+export const STATUS_LINE_STEPS_MS = [3_000, 8_000] as const;
+/**
+ * Handbook passages per answer (ADR-0031), and how long the chat waits for the semantic
+ * search before using keyword search instead.
+ */
+export const HANDBOOK_PASSAGES_MAX = 4;
+export const HANDBOOK_SEARCH_TIMEOUT_MS = 1_500;
+/** Passages of the static catalogue (material, ideas) per answer, as before RAG. */
+export const STATIC_PASSAGES_MAX = 4;
+/** Within this distance of the bottom, new words keep the thread scrolled down. */
+export const NEAR_BOTTOM_PX = 80;
 /**
  * The scan animation stays at least this long (plus up to the jitter), even when the
  * answer is instant (pitch mode, docs/07 §4.4): a result that pops up looks fake.

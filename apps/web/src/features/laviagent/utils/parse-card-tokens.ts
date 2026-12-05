@@ -1,17 +1,28 @@
 export type CardSegment =
-  { type: "text"; text: string } | { type: "idea"; id: string } | { type: "kit"; id: string };
+  | { type: "text"; text: string }
+  | { type: "idea"; id: string }
+  | { type: "kit"; id: string }
+  | { type: "page"; id: string };
 
-export type KnownIds = { ideas: ReadonlySet<string>; kits: ReadonlySet<string> };
+/** `pages`: handbook page keys the server gave this answer (its `data-sources` part). */
+export type KnownIds = {
+  ideas: ReadonlySet<string>;
+  kits: ReadonlySet<string>;
+  pages?: ReadonlySet<string>;
+};
 
-const TOKEN = /\[\[(idea|kit):([a-z0-9-]{1,60})\]\]/g;
-/** A token still being streamed: "[[", "[[ide", "[[kit:abc"... at the very end. */
-const PARTIAL_TOKEN = /\[\[?(?:[a-z]{0,4}(?::[a-z0-9-]{0,60})?)?\]?$/;
+/** Token word → segment type (`[[trang:<key>]]` is a handbook page). */
+const KINDS = { idea: "idea", kit: "kit", trang: "page" } as const;
+
+const TOKEN = /\[\[(idea|kit|trang):([a-z0-9-]{1,60})\]\]/g;
+/** A token still being streamed: "[[", "[[ide", "[[trang:abc"... at the very end. */
+const PARTIAL_TOKEN = /\[\[?(?:[a-z]{0,5}(?::[a-z0-9-]{0,60})?)?\]?$/;
 
 /**
  * Splits an assistant answer into text and card segments (`[[idea:<id>]]`,
- * `[[kit:<id>]]`, see prompts/system-prompt.ts). Ids not in `known` are dropped: the
- * model must never make a card appear for something that does not exist. The same
- * card is shown once per answer.
+ * `[[kit:<id>]]`, `[[trang:<key>]]`, see prompts/system-prompt.ts). Ids not in `known`
+ * are dropped: the model must never make a card appear for something that does not
+ * exist. The same card is shown once per answer.
  */
 export function parseCardTokens(input: string, known: KnownIds, streaming = false): CardSegment[] {
   const text = streaming ? input.replace(PARTIAL_TOKEN, "") : input;
@@ -27,15 +38,16 @@ export function parseCardTokens(input: string, known: KnownIds, streaming = fals
   };
 
   for (const match of text.matchAll(TOKEN)) {
-    const [whole, kind, id] = match;
+    const [whole, word, id] = match;
     pushText(text.slice(cursor, match.index));
     cursor = match.index + whole.length;
-    if (!id || (kind !== "idea" && kind !== "kit")) continue;
-    const exists = kind === "idea" ? known.ideas.has(id) : known.kits.has(id);
-    const key = `${kind}:${id}`;
-    if (exists && !shown.has(key)) {
+    if (!id || !(word === "idea" || word === "kit" || word === "trang")) continue;
+    const type = KINDS[word];
+    const ids = type === "idea" ? known.ideas : type === "kit" ? known.kits : known.pages;
+    const key = `${type}:${id}`;
+    if (ids?.has(id) && !shown.has(key)) {
       shown.add(key);
-      segments.push({ type: kind, id });
+      segments.push({ type, id });
     }
   }
   pushText(text.slice(cursor));

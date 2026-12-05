@@ -60,6 +60,11 @@ const laviagentEnvSchema = z.object({
   /** Model names change over time: list them with GET …/v1beta/models (docs/07 §7). */
   GEMINI_MODEL: z.string().min(1).default(DEFAULT_GEMINI_MODEL),
   /**
+   * Second model, tried once when GEMINI_MODEL fails with 429/5xx/timeout before its first
+   * word (chat) or at all (analyze). Empty = no fallback. Usually a Flash-Lite model.
+   */
+  GEMINI_FALLBACK_MODEL: z.string().default(""),
+  /**
    * How much the model "thinks" before answering, for chat and analyze. Lower is faster.
    * Gemini 2.5 takes a token budget (off = 0); later models a level, and some refuse
    * "minimal" (HTTP 400, logged with its status).

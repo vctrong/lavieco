@@ -40,6 +40,23 @@ describe("parseCardTokens", () => {
     expect(parseCardTokens("Xem nè [[", known, true)).toEqual([{ type: "text", text: "Xem nè " }]);
   });
 
+  it("turns a handbook page given to this answer into a page chip, nothing else", () => {
+    const withPages = { ...known, pages: new Set(["abcd2345"]) };
+    expect(parseCardTokens("Xem [[trang:abcd2345]] và [[trang:zzzz9999]]", withPages)).toEqual([
+      { type: "text", text: "Xem " },
+      { type: "page", id: "abcd2345" },
+      { type: "text", text: " và " },
+    ]);
+    // No sources for this answer: no page chip at all.
+    expect(parseCardTokens("[[trang:abcd2345]]", known)).toEqual([]);
+  });
+
+  it("hides a page token still being streamed", () => {
+    expect(parseCardTokens("Xem [[trang:abc", known, true)).toEqual([
+      { type: "text", text: "Xem " },
+    ]);
+  });
+
   it("keeps a complete token at the end of a streaming answer", () => {
     expect(parseCardTokens("[[idea:den-lon-nhom]]", known, true)).toEqual([
       { type: "idea", id: "den-lon-nhom" },

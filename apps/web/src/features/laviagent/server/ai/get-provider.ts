@@ -21,7 +21,17 @@ export function aiProvider(): AIProvider {
   } else if (env.LAVIAGENT_AI_PROVIDER === "lavieco") {
     instance = new LaviecoModelProvider();
   } else if (env.GEMINI_API_KEY) {
-    instance = new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL, env.GEMINI_THINKING);
+    // A fallback equal to the main model would only repeat the same failure.
+    const fallback =
+      env.GEMINI_FALLBACK_MODEL && env.GEMINI_FALLBACK_MODEL !== env.GEMINI_MODEL
+        ? env.GEMINI_FALLBACK_MODEL
+        : null;
+    instance = new GeminiProvider(
+      env.GEMINI_API_KEY,
+      env.GEMINI_MODEL,
+      env.GEMINI_THINKING,
+      fallback,
+    );
   } else {
     instance = new OfflineProvider();
   }

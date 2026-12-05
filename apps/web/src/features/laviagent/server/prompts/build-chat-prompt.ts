@@ -1,11 +1,36 @@
 import "server-only";
 
 import { staticData } from "../knowledge/catalog";
-import type { ChatKnowledge } from "../knowledge/knowledge-source";
+import type { ChatKnowledge, ContextPassage } from "../knowledge/knowledge-source";
 import { ideaPassage } from "../knowledge/static-knowledge-source";
 import { CHAT_SYSTEM_PROMPT } from "./system-prompt";
 
 const formatVnd = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
+
+/**
+ * The part of the instructions that never changes between requests: persona, rules and
+ * the KIT list. It goes first so Gemini's implicit prompt cache can reuse it (a cache
+ * hit needs an identical prefix); everything about this question goes after it.
+ */
+export function stableInstructions(kits: ChatKnowledge["kits"]): string {
+  const lines = [
+    "",
+    "# KIT của LAVIECO (danh sách duy nhất được phép giới thiệu)",
+    ...[...kits]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map(
+        (kit) =>
+          `- id ${kit.id}: ${kit.name}, giá tham khảo ${formatVnd(kit.price)}. ${kit.summary} Gồm: ${kit.contents.join(", ")}.`,
+      ),
+  ];
+  return CHAT_SYSTEM_PROMPT + lines.join("\n");
+}
+
+/** A handbook passage carries its page, so the model can cite it and add `[[trang:<key>]]`. */
+function passageLine(passage: ContextPassage): string {
+  const page = passage.page ? ` (thẻ trang: [[trang:${passage.page.key}]])` : "";
+  return `- [${passage.source}]${page} ${passage.text}`;
+}
 
 /**
  * System prompt + the context block. History is not part of the instructions: the
@@ -14,7 +39,8 @@ const formatVnd = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 export function buildChatInstructions(knowledge: ChatKnowledge): string {
   const lines: string[] = [
     "",
-    "# NGỮ CẢNH (dữ liệu của LAVIECO, chỉ dùng thông tin này cho ý tưởng và KIT)",
+    "",
+    "# NGỮ CẢNH (dữ liệu của LAVIECO cho câu hỏi này, chỉ dùng thông tin này cho ý tưởng, KIT và Cẩm nang)",
   ];
 
   const material = staticData().materials.find((item) => item.id === knowledge.material);
@@ -41,15 +67,8 @@ export function buildChatInstructions(knowledge: ChatKnowledge): string {
   );
   if (extra.length > 0) {
     lines.push("", "## Tư liệu tham khảo");
-    for (const passage of extra) lines.push(`- [${passage.source}] ${passage.text}`);
+    for (const passage of extra) lines.push(passageLine(passage));
   }
 
-  lines.push("", "## KIT của LAVIECO (danh sách duy nhất được phép giới thiệu)");
-  for (const kit of knowledge.kits) {
-    lines.push(
-      `- id ${kit.id}: ${kit.name}, giá tham khảo ${formatVnd(kit.price)}. ${kit.summary} Gồm: ${kit.contents.join(", ")}.`,
-    );
-  }
-
-  return CHAT_SYSTEM_PROMPT + lines.join("\n");
+  return stableInstructions(knowledge.kits) + lines.join("\n");
 }

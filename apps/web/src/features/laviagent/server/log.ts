@@ -4,6 +4,7 @@ import { APICallError } from "ai";
 
 import { webLogger } from "@/lib/services";
 
+import { rootCause, type SwitchReason } from "./ai/model-fallback";
 import { outcomeLevel, type StreamOutcome } from "./stream-outcome";
 
 type Meta = Record<string, string | number | boolean>;
@@ -28,12 +29,6 @@ export function logInfo(message: string, meta: Meta) {
 
 export function logWarn(message: string, meta: Meta) {
   log("warn", message, meta);
-}
-
-/** The AI SDK wraps the last HTTP failure in a RetryError after its retries. */
-function rootCause(error: unknown): unknown {
-  if (error && typeof error === "object" && "lastError" in error) return error.lastError;
-  return error;
 }
 
 /**
@@ -67,15 +62,38 @@ export function logProviderError(
   log("error", `laviagent ${operation} provider error`, meta);
 }
 
-/** One line per AI request: which model, how fast, how it ended. Silent for a "Dừng". */
+/** The first model gave up and GEMINI_FALLBACK_MODEL takes the turn. */
+export function logModelSwitch(
+  operation: "analyze" | "chat",
+  provider: { id: string; model?: string },
+  fallbackModel: string,
+  reason: SwitchReason,
+) {
+  log("warn", `laviagent ${operation} switching to the fallback model`, {
+    operation,
+    provider: provider.id,
+    ...(provider.model ? { model: provider.model } : {}),
+    fallbackModel,
+    reason: reason.reason,
+    ...(reason.statusCode !== undefined ? { statusCode: reason.statusCode } : {}),
+  });
+}
+
+/**
+ * One line per AI request: the model that actually answered (the fallback one when it
+ * took over), how fast, how it ended. Silent for a "Dừng".
+ */
 export function logOutcome(
   operation: "analyze" | "chat",
   facts: {
     provider: string;
     model?: string;
+    fallback?: boolean;
     outcome: StreamOutcome | "demo_shell";
     firstChunkMs?: number;
     totalMs: number;
+    /** Prompt tokens Gemini served from its implicit cache (counts only, no content). */
+    cachedInputTokens?: number;
   },
 ) {
   const level = facts.outcome === "demo_shell" ? "info" : outcomeLevel(facts.outcome);
@@ -86,7 +104,11 @@ export function logOutcome(
     outcome: facts.outcome,
     totalMs: facts.totalMs,
     ...(facts.model ? { model: facts.model } : {}),
+    ...(facts.fallback ? { fallback: true } : {}),
     ...(facts.firstChunkMs !== undefined ? { firstChunkMs: facts.firstChunkMs } : {}),
+    ...(facts.cachedInputTokens !== undefined
+      ? { cachedInputTokens: facts.cachedInputTokens }
+      : {}),
   };
   // Provider errors are logged with their status by logProviderError; this is the summary.
   log(level === "error" ? "warn" : level, `laviagent ${operation} ${facts.outcome}`, meta);

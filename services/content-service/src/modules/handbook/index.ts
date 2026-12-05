@@ -6,4 +6,6 @@ export {
   type PdfRenderer,
   type TextExtractor,
 } from "./application/ports/import-ports";
-export { HANDBOOK_EDITOR, HANDBOOK_IMPORTS } from "./handbook.tokens";
+export { HANDBOOK_EDITOR, HANDBOOK_IMPORTS, HANDBOOK_RAG_SERVICE } from "./handbook.tokens";
+export type { HandbookRag, IndexOutcome } from "./application/handbook-rag";
+export type { Embedder } from "./application/ports/handbook-rag.ports";

@@ -6,10 +6,12 @@ import type { OutboxPort, UnitOfWork } from "@lavieco/service-kit/ports";
 import { AUDIT_TRAIL, ContentAuditModule, type AuditTrail } from "../audit";
 import { MEDIA_SERVICE } from "../media";
 import { HandbookAdminController } from "./api/handbook-admin.controller";
+import { HandbookIndexAdminController } from "./api/handbook-index-admin.controller";
 import { HandbookImportsController } from "./api/handbook-imports.controller";
 import { HandbookPublicController } from "./api/handbook-public.controller";
 import { HandbookEditor } from "./application/handbook-editor";
 import { HandbookImports } from "./application/handbook-imports";
+import { HandbookRag, type HandbookRagOptions } from "./application/handbook-rag";
 import { HandbookReader } from "./application/handbook-reader";
 import {
   HANDBOOK_REPOSITORY,
@@ -33,13 +35,23 @@ import {
   type HandbookPreviewTokenRepository,
 } from "./application/ports/preview-token-repository.port";
 import {
+  HANDBOOK_CHUNK_REPOSITORY,
+  type Embedder,
+  type HandbookChunkRepository,
+} from "./application/ports/handbook-rag.ports";
+import {
   HANDBOOK_EDITOR,
   HANDBOOK_IMPORTS,
+  HANDBOOK_RAG_OPTIONS,
+  HANDBOOK_RAG_SERVICE,
   HANDBOOK_READER,
   HANDBOOK_REVALIDATE,
   HANDBOOK_WORKER_OPTIONS,
 } from "./handbook.tokens";
 import { DiskUploadStore } from "./infrastructure/disk-upload-store";
+import { GeminiEmbedder } from "./infrastructure/gemini-embedder";
+import { MongoHandbookChunkRepository } from "./infrastructure/handbook-chunk.repository";
+import { handbookChunkPersistence } from "./infrastructure/handbook-chunks.model";
 import { HandbookJobHandlers, type RevalidateTags } from "./infrastructure/handbook-job-handlers";
 import { handbookPersistence } from "./infrastructure/handbook.models";
 import { MongoHandbookRepository } from "./infrastructure/handbook.repository";
@@ -60,6 +72,14 @@ export type HandbookModuleOptions = {
   /** Tests replace poppler with fakes. */
   renderer?: PdfRenderer;
   extractor?: TextExtractor;
+  /** LaviAgent passages (ADR-0031). No API key: indexing and semantic search are off. */
+  rag: {
+    apiKey: string;
+    embeddingModel: string;
+    minScore: number;
+    /** Tests replace Gemini with a fake. */
+    embedder?: Embedder;
+  };
 };
 
 /** Digital Green Handbook (ADR-0029): editor, imports, public reading, background work. */
@@ -68,8 +88,13 @@ export class HandbookModule {
   static forRoot(options: HandbookModuleOptions): DynamicModule {
     return {
       module: HandbookModule,
-      imports: [handbookPersistence, options.media, ContentAuditModule],
-      controllers: [HandbookAdminController, HandbookImportsController, HandbookPublicController],
+      imports: [handbookPersistence, handbookChunkPersistence, options.media, ContentAuditModule],
+      controllers: [
+        HandbookAdminController,
+        HandbookIndexAdminController,
+        HandbookImportsController,
+        HandbookPublicController,
+      ],
       providers: [
         { provide: HANDBOOK_REPOSITORY, useClass: MongoHandbookRepository },
         { provide: UPLOAD_REPOSITORY, useClass: MongoUploadRepository },
@@ -81,6 +106,38 @@ export class HandbookModule {
         { provide: HANDBOOK_PAGE_MEDIA, useExisting: MEDIA_SERVICE },
         { provide: HANDBOOK_WORKER_OPTIONS, useValue: options.worker },
         { provide: HANDBOOK_REVALIDATE, useValue: options.revalidate },
+        { provide: HANDBOOK_CHUNK_REPOSITORY, useClass: MongoHandbookChunkRepository },
+        {
+          provide: HANDBOOK_RAG_OPTIONS,
+          useValue: {
+            embedder:
+              options.rag.embedder ??
+              (options.rag.apiKey
+                ? new GeminiEmbedder(options.rag.apiKey, options.rag.embeddingModel)
+                : null),
+            embeddingModel: options.rag.embeddingModel,
+            minScore: options.rag.minScore,
+          } satisfies HandbookRagOptions,
+        },
+        {
+          provide: HANDBOOK_RAG_SERVICE,
+          useFactory: (
+            handbooks: HandbookRepository,
+            chunks: HandbookChunkRepository,
+            unitOfWork: UnitOfWork,
+            outbox: OutboxPort,
+            audit: AuditTrail,
+            ragOptions: HandbookRagOptions,
+          ) => new HandbookRag(handbooks, chunks, unitOfWork, outbox, audit, ragOptions),
+          inject: [
+            HANDBOOK_REPOSITORY,
+            HANDBOOK_CHUNK_REPOSITORY,
+            UNIT_OF_WORK,
+            OUTBOX_PORT,
+            AUDIT_TRAIL,
+            HANDBOOK_RAG_OPTIONS,
+          ],
+        },
         {
           provide: HANDBOOK_EDITOR,
           useFactory: (
@@ -145,7 +202,7 @@ export class HandbookModule {
         HandbookWorker,
         HandbookJobHandlers,
       ],
-      exports: [HandbookWorker, HANDBOOK_EDITOR, HANDBOOK_IMPORTS],
+      exports: [HandbookWorker, HANDBOOK_EDITOR, HANDBOOK_IMPORTS, HANDBOOK_RAG_SERVICE],
     };
   }
 }

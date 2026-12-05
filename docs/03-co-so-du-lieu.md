@@ -84,6 +84,7 @@
 | | `handbook_uploads` | Upload theo khúc đang chờ nhập (tệp trên đĩa) | tạm thời (TTL 2 ngày) |
 | | `handbook_import_jobs` | Job nhập PDF/ảnh, tiến độ, cảnh báo | tạm thời (TTL 30 ngày) |
 | | `handbook_preview_tokens` | Băm token xem trước bản nháp | tạm thời (TTL 10 phút) |
+| | `handbook_chunks` | Đoạn văn của bản Cẩm nang đang xuất bản + vector embedding, cho LaviAgent (ADR-0031). Dữ liệu dẫn xuất, dựng lại được bất cứ lúc nào | trăm–nghìn |
 | | `works` | Tác phẩm, kèm story card nhúng | chục–trăm |
 | | `work_categories` | Nhóm sản phẩm | 3 |
 | | `program_pages` | Mô tả công khai chương trình | 4 |
@@ -345,7 +346,7 @@ Trang Cẩm nang là **ảnh** do nhóm đồ hoạ thiết kế (A5 dọc) kèm
 | `pages[]` | `{ id (UUID ổn định), key (8 ký tự Crockford ngẫu nhiên, địa chỉ `/cam-nang/trang/<key>`), chapterId, title, alt, image { mediaId, publicId, width, height }, text (≤ 8 000 ký tự), textSource (`pdf`·`manual`·`none`), hotspots[] }`. ≤ 300. Trang của một chương liền nhau, thứ tự mảng là thứ tự đọc. |
 | `pages[].hotspots[]` | `{ id, x, y, w, h (% của trang), label, target }`; `target` theo `type`: `product { productId, slug, title }` (bản chụp từ program-service), `page { pageId }`, `video { url }` (chỉ YouTube/TikTok), `url { url }` (https), `laviagent { prompt }`. ≤ 20/trang. |
 
-**Quy tắc:** một bản nháp mỗi cuốn (`idx_handbook_versions_draft_uq`, partial `{ status: "draft" }`); `idx_handbook_versions_handbook_id_number_uq`. Sửa bản nháp kèm `revision` (409 khi lệch). Xuất bản trong một giao dịch: nháp → `published`, bản đang chạy → `archived`, dời con trỏ, outbox `handbook.published` (làm mới cache web + thông báo đẩy) + `audit.record`. Khôi phục = tài liệu mới chép nội dung bản cũ, xuất bản ngay. Endpoint công khai chỉ đọc bản `published` qua con trỏ và trả hình dạng công khai (không `note`, `mediaId`, `revision`, người soạn).
+**Quy tắc:** một bản nháp mỗi cuốn (`idx_handbook_versions_draft_uq`, partial `{ status: "draft" }`); `idx_handbook_versions_handbook_id_number_uq`. Sửa bản nháp kèm `revision` (409 khi lệch). Xuất bản trong một giao dịch: nháp → `published`, bản đang chạy → `archived`, dời con trỏ, outbox `handbook.published` (làm mới cache web + thông báo đẩy) + `handbook.index` (đoạn văn cho LaviAgent, ADR-0031) + `audit.record`. Khôi phục = tài liệu mới chép nội dung bản cũ, xuất bản ngay. Endpoint công khai chỉ đọc bản `published` qua con trỏ và trả hình dạng công khai (không `note`, `mediaId`, `revision`, người soạn).
 
 **Ảnh:** `media` purpose `handbook_page` (JPEG đã làm sạch, ≤ 25 MB khi tải lên), gắn `attachedTo { service: "content-service", kind: "handbook" }` ngay khi lưu. Ảnh trùng SHA-256 dùng lại (`idx_media_purpose_sha256`, partial `live`). Giữ ảnh của bản đang xuất bản, bản nháp và 3 bản đã xuất bản gần nhất; job dọn 6 giờ/lần giải phóng ảnh mồ côi cũ hơn 24 giờ.
 
@@ -354,6 +355,8 @@ Trang Cẩm nang là **ảnh** do nhóm đồ hoạ thiết kế (A5 dọc) kèm
 **`handbook_import_jobs`** (TTL 30 ngày): `draftVersionId`, `uploadIds`, `mode` (`append`·`replace_all`·`replace_page`), `pageId`, `chapterId`, `status` (`queued`·`running`·`done`·`failed`), `total`, `done`, `warnings[] { code, page }`, `error`, `leaseUntil`. Index `{ status, createdAt }` (hàng đợi), `{ handbookId, createdAt: -1 }`.
 
 **`handbook_preview_tokens`**: `tokenHash` (unique), `versionId`, `createdBy`, `expiresAt` (TTL).
+
+**`handbook_chunks`** (ADR-0031, LaviAgent): `pageKey`, `chunkIndex` (0, 1… khi trang dài được cắt), `pageNumber` (vị trí trong cuốn), `chapterId`, `chapterTitle`, `pageTitle`, `revision` (= `number` của phiên bản đang xuất bản), `accessLevel` (của cuốn, BR-03), `text` (một trang ≤ 1.200 ký tự là một đoạn; trang dài cắt 800–1.200 ký tự theo câu, chồng lấn ~150), `textHash` (sha256 của chữ + tiêu đề + model + số chiều), `embeddingModel`, `dimensions` (768, cố định trong code), `embedding` (768 số, `select: false`). Chỉ chứa chữ công khai, không PII. Index `idx_handbook_chunks_page_key_chunk_index_uq`, `idx_handbook_chunks_revision`, và index **Atlas Vector Search** `idx_handbook_chunks_embedding_vector` (cosine, filter `accessLevel`; định nghĩa ở `services/content-service/migrations/search-indexes/handbook-chunks.json`). Mỗi lần xuất bản/khôi phục, outbox `handbook.index` (cùng giao dịch, tách khỏi `handbook.published`) dựng lại: chỉ nhúng đoạn có hash đổi, đoạn còn lại giữ vector và nhận số trang/`revision` mới, rồi xoá đoạn của phiên bản khác (trang bị gỡ). Cuốn chưa xuất bản thì xoá hết. MongoDB local không có Vector Search: tìm kiếm trả 503 và `web` dùng từ khoá.
 
 ### 5.2 `works` (tác phẩm, kèm story card nhúng)
 
@@ -876,7 +879,7 @@ Không dùng vai trò `readWrite` dựng sẵn cho ứng dụng vì nó gồm c�
 | UC-07 Nhận tin khi ra mắt | ghi `waitlist_subscribers`; đọc `consent_texts` |
 | UC-08 Trang giới thiệu | đọc `pages`, `media` |
 | UC-21 Quản lý lead | đọc/ghi `leads`, `lead_notes`, `gift_requests`; ghi `outbox`; đọc `users` (qua `identity-service`) |
-| UC-22 Soạn & xuất bản cẩm nang | đọc/ghi `handbooks`, `handbook_versions`, `handbook_uploads`, `handbook_import_jobs`, `handbook_preview_tokens`, `media`, `outbox` |
+| UC-22 Soạn & xuất bản cẩm nang | đọc/ghi `handbooks`, `handbook_versions`, `handbook_uploads`, `handbook_import_jobs`, `handbook_preview_tokens`, `handbook_chunks` (job nền), `media`, `outbox` |
 | UC-23 Tác phẩm, story card, QR | đọc/ghi `works`, `qr_codes`, `content_revisions`, `media`, `outbox`; ghi bản chụp ánh xạ QR (`TODO(qr-snapshot)`) |
 | UC-27 Người dùng & phân quyền | đọc/ghi `users`, `invitations`, `sessions`, `audit_events` |
 | UC-28 Cấu hình site | đọc/ghi `site_settings`, `consent_texts`, `outbox` |

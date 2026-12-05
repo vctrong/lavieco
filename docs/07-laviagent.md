@@ -16,7 +16,7 @@ LaviAgent là trợ lý AI tái chế sáng tạo của LAVIECO: người dùng 
 | `apps/web/src/shared/components/illustrations/shell-icon.tsx` | Icon vỏ sò theo lưới Feather (Feather không có vỏ sò) |
 | `apps/web/src/features/navigation/components/laviagent-link.tsx` | Pill trên navbar + thẻ đầu drawer mobile |
 | `apps/web/public/images/laviagent/{samples,ideas,kits}/` | Ảnh minh hoạ (thay bằng ảnh thật, §5) |
-| `packages/ui/src/styles/theme.css` | Token `animate-agent-shimmer`, `animate-scan-sweep`, `animate-typing-dot`, utility `agent-ring` |
+| `packages/ui/src/styles/theme.css` | Token `animate-agent-shimmer`, `animate-scan-sweep`, `animate-typing-dot` (chat không còn dùng từ khi có dòng trạng thái), utility `agent-ring` |
 
 ```
 features/laviagent/
@@ -25,7 +25,7 @@ features/laviagent/
   data/{materials,ideas,kits,fallback-answers}.json      ← nội dung demo
   server/
     ai/ai-provider.ts                 ← interface AIProvider
-    ai/{gemini,offline,lavieco-model}-provider.ts · get-provider.ts
+    ai/{gemini,offline,lavieco-model}-provider.ts · get-provider.ts · model-fallback.ts
     knowledge/knowledge-source.ts     ← interface KnowledgeSource
     knowledge/{static,handbook,composite}-knowledge-source.ts · catalog.ts
     prompts/{system-prompt,classify-prompt,build-chat-prompt}.ts
@@ -33,9 +33,9 @@ features/laviagent/
   hooks/use-conversation.ts          ← một cuộc trò chuyện: Chat + card do client tạo + phục hồi lỗi
   utils/chat-history-store.ts        ← type ChatHistoryStore (+ TODO ServerChatHistoryStore)
   utils/local-chat-history-store.ts  ← lưu localStorage
-  utils/{group-by-date,conversation-title,infer-material,parse-card-tokens,mini-markdown,sniff-image,resize-image,normalize-search-text}.ts
+  utils/{group-by-date,conversation-title,infer-material,parse-card-tokens,mini-markdown,sniff-image,resize-image,normalize-search-text,keyword-passages}.ts
   components/laviagent-app.tsx       ← khung: sidebar lịch sử, cuộc trò chuyện, drawer
-  components/chat/{conversation-view,composer,empty-state,message-bubble,analyzing-bubble,…}.tsx
+  components/chat/{conversation-view,composer,empty-state,message-bubble,markdown-text,status-line,analyzing-bubble,…}.tsx
   components/{cards,history,idea-*,kit-card,material-chips,sample-gallery,intro-section,laviagent-fab}.tsx
 ```
 
@@ -51,25 +51,30 @@ UI (client) ──fetch──▶ /api/laviagent/analyze ─┐
 ```
 
 1. **`AIProvider`** — `classifyImage(image) → { material, shape, condition, confidence, safetyFlags }` và `chatStream(request) → ReadableStream<UIMessageChunk>`. UI chỉ biết route của mình và giao thức stream của AI SDK, không biết bên dưới là gì.
-   - `GeminiProvider`: `generateText` + `Output.object` (Gemini chỉ được trả JSON đúng schema; `material` là enum 5 vật liệu + `unknown`), `streamText` cho chat. Gemini 2.5 tắt "thinking" (`thinkingBudget: 0`), đời sau dùng `thinkingLevel: "low"` để trả lời nhanh. Ảnh gửi cho mô hình là `file` part có `mediaType: image/*` (kiểu `image` part đã bị AI SDK đánh dấu lỗi thời).
+   - `GeminiProvider`: `generateText` + `Output.object` (Gemini chỉ được trả JSON đúng schema; `material` là enum 5 vật liệu + `unknown`), `streamText` cho chat. Ảnh gửi cho mô hình là `file` part có `mediaType: image/*` (kiểu `image` part đã bị AI SDK đánh dấu lỗi thời).
+     - **Thinking:** chat dùng `GEMINI_THINKING`; phân tích ảnh luôn thử `minimal` (nhanh nhất). Model trả HTTP 400 với `minimal` (như `gemini-3.8-flash`) được nhớ trong process và gọi lại một lần với `GEMINI_THINKING`. Gemini 2.5 dùng `thinkingBudget`, đời sau dùng `thinkingLevel`.
+     - **Stream mượt:** chat đi qua `smoothStream({ chunking: "word", delayInMs: 30 })` (~30 từ/giây). Gemini Flash nghĩ xong thì xả cả câu trả lời trong khoảng 1 giây; nhả theo từ để chữ chạy ra đọc kịp, câu 150 từ hiện hết trong khoảng 5 giây.
+     - **Tốc độ chữ đầu tiên** phụ thuộc chủ yếu vào thinking: đo ngày 28/11/2026, `gemini-3.5-flash` với `low` mất 5–15 giây (thường quá mốc 8 giây nên model dự phòng trả lời), với `minimal` chỉ 1,4–1,7 giây; `gemini-3.5-flash-lite` với `minimal` 0,8–1,1 giây. Nên dùng `GEMINI_THINKING=minimal` với các model chấp nhận mức này.
+     - **Chạm trần token** (`finishReason: "length"`): log `outcome: truncated` (warn), gửi `metadata.truncated`; bong bóng hiện dòng nhỏ "Câu trả lời hơi dài nên bị cắt bớt…".
+     - **Model dự phòng `GEMINI_FALLBACK_MODEL`** (`server/ai/model-fallback.ts`, hàm thuần có test): chat chuyển sang model dự phòng **một lần** khi model chính lỗi 429/5xx hoặc chưa có chữ đầu sau 8 giây (`CHAT_PRIMARY_FIRST_CHUNK_MS`, nằm trong 15 giây chờ chữ đầu); sau chữ đầu tiên không bao giờ chuyển. Phân tích ảnh chuyển khi lỗi 429/5xx hoặc quá 5 giây (`ANALYZE_PRIMARY_DEADLINE_MS`, trong 8 giây). Lỗi 400/404 không chuyển. Có model dự phòng thì model chính không tự thử lại (`maxRetries: 0`). Log `laviagent … switching to the fallback model` kèm lý do; dòng kết quả ghi `model` thật đã trả lời và `fallback: true`.
    - `OfflineProvider`: không mạng. Ảnh thật → client chuyển thẳng sang bộ chọn chất liệu với câu "Chế độ demo offline — chọn chất liệu để xem ý tưởng". Chat → câu trả lời viết sẵn của chip, câu khác nhận câu mặc định.
    - `LaviecoModelProvider`: stub, `TODO(laviagent-own-model)`.
    - Chọn bằng `get-provider.ts`: `LAVIAGENT_DEMO_MODE=offline` → offline; `LAVIAGENT_AI_PROVIDER=lavieco` → mô hình riêng; có `GEMINI_API_KEY` → Gemini; thiếu key → offline (demo không bao giờ vỡ vì thiếu bí mật).
-2. **`KnowledgeSource`** — `getIdeasByMaterial`, `getIdea`, `getKits`, `getKit`, `searchContext(query, material)`. Hiện tại `StaticKnowledgeSource` (JSON, so khớp từ khoá không dấu). `HandbookKnowledgeSource` là stub (`TODO(laviagent-rag)`). `CompositeKnowledgeSource` gộp các nguồn: tra theo id lấy nguồn đầu tiên có, ngữ cảnh nối theo thứ tự rồi cắt còn 6 đoạn.
-3. **Prompt builder** — `prompts/system-prompt.ts` (giọng "mình – bạn", phạm vi, an toàn, chỉ giới thiệu KIT có trong danh sách, không bịa giá/địa chỉ, cú pháp thẻ `[[idea:<id>]]`/`[[kit:<id>]]`); `build-chat-prompt.ts` ghép thêm ngữ cảnh: vật liệu đang xem, ý tưởng đang mở, ý tưởng liên quan, tư liệu từ `searchContext`, danh sách KIT. Lịch sử chat đi riêng dạng messages, **chỉ 10 tin gần nhất**. Client thay ảnh bằng chữ `[Ảnh món đồ]` trước khi gửi; card kết quả (data part) được server đổi thành một dòng tóm tắt ("đã nhận diện chất liệu: …"), các lượt liên tiếp cùng vai được gộp. Chất liệu: `context.material` (card mới nhất) hoặc suy ra từ lời người dùng bằng `keywords` trong `materials.json` (`infer-material.ts`, ví dụ "lon bia" → lon nhôm); prompt nói rõ chất liệu đã biết thì không hỏi lại.
+2. **`KnowledgeSource`** — `getIdeasByMaterial`, `getIdea`, `getKits`, `getKit`, `searchContext(query, material)`. `StaticKnowledgeSource` (JSON, so khớp từ khoá không dấu) và `HandbookKnowledgeSource` (Cẩm nang, RAG, §6 mục 2). `CompositeKnowledgeSource` gộp các nguồn: tra theo id lấy nguồn đầu tiên có, ngữ cảnh nối theo thứ tự, mỗi nguồn một trần riêng (tĩnh 4, Cẩm nang 4); trang Cẩm nang đang đọc đứng đầu, không lặp lại trong kết quả tìm.
+3. **Prompt builder** — `prompts/system-prompt.ts` (giọng "mình – bạn", phạm vi, an toàn, chỉ giới thiệu KIT có trong danh sách, không bịa giá/địa chỉ, chỉ dùng thông tin Cẩm nang có trong ngữ cảnh và nêu trang nguồn, cú pháp thẻ `[[idea:<id>]]`/`[[kit:<id>]]`/`[[trang:<mã>]]`, tối đa 3 thẻ); `build-chat-prompt.ts` đặt **phần cố định lên đầu** (system prompt + danh sách KIT sắp theo id) để Gemini cache ngầm được, rồi mới tới **phần thay đổi**: vật liệu đang xem, ý tưởng đang mở, ý tưởng liên quan, tư liệu từ `searchContext` (đoạn Cẩm nang kèm thẻ trang). Log ghi `cachedInputTokens` để biết cache có trúng (phần đầu cần đủ dài, khoảng 1–2 nghìn token tuỳ model). Lịch sử chat đi riêng dạng messages, **chỉ 10 tin gần nhất**. Client thay ảnh bằng chữ `[Ảnh món đồ]` trước khi gửi; card kết quả (data part) được server đổi thành một dòng tóm tắt ("đã nhận diện chất liệu: …"), các lượt liên tiếp cùng vai được gộp. Chất liệu: `context.material` (card mới nhất) hoặc suy ra từ lời người dùng bằng `keywords` trong `materials.json` (`infer-material.ts`, ví dụ "lon bia" → lon nhôm); prompt nói rõ chất liệu đã biết thì không hỏi lại.
 
 ## 3. API
 
 | Route | Vào | Ra |
 |---|---|---|
 | `POST /api/laviagent/analyze` | multipart, trường `image` (JPEG/PNG/WebP theo magic bytes, ≤ 3 MB sau khi client thu nhỏ) | `{status:"ok", result}` · `{status:"offline"}` · `{status:"error", reason: invalid_image \| too_large \| rate_limited \| timeout \| unavailable}` |
-| `POST /api/laviagent/chat` | Giao thức `useChat` (`messages`, gồm cả data part `data-analysis`/`data-hazard`) + `context: { material?, ideaId?, handbookPage? }` (`handbookPage` = mã 8 ký tự của trang Cẩm nang, server tự lấy chữ trang đã xuất bản từ `content-service` và đưa vào "Tư liệu tham khảo", ADR-0029); tin cuối ≤ 500 ký tự | UI message stream (SSE). Lỗi: JSON `{status:"error", reason}` (400/429); lỗi model giữa stream là chunk `error` cùng dạng JSON |
+| `POST /api/laviagent/chat` | Giao thức `useChat` (`messages`, gồm cả data part `data-analysis`/`data-hazard`) + `context: { material?, ideaId?, handbookPage? }` (`handbookPage` = mã 8 ký tự của trang Cẩm nang, server tự lấy chữ trang đã xuất bản từ `content-service` và đưa vào "Tư liệu tham khảo", ADR-0029); tin cuối ≤ 500 ký tự | UI message stream (SSE). Ngay sau `start`: data part `data-sources` `{ pages: [{ key, number, title }] }` (các trang Cẩm nang đã đưa cho model; chỉ chúng thành chip `[[trang:…]]`). `finish` mang `metadata.truncated` khi chạm trần token. Lỗi: JSON `{status:"error", reason}` (400/429); lỗi model giữa stream là chunk `error` cùng dạng JSON |
 
 - `confidence < 0.55` → `unknown` (trừ khi `hazardous`). Đồ nguy hại (pin, bóng đèn, thủy tinh vỡ, rác y tế, hoá chất) → `safetyFlags.hazardous = true`, UI từ chối lịch sự + mẹo chung.
 - Hết 8 giây → `timeout`; client cũng tự huỷ ở 8 giây và đưa ra bộ chọn thủ công + ảnh mẫu.
 - Giới hạn trong bộ nhớ: chat 20 tin/phiên/ngày và 60 tin/IP/giờ; phân tích 15 ảnh/phiên và 40 ảnh/IP mỗi 10 phút. Phiên = cookie `lv_agent` (UUID ngẫu nhiên, httpOnly, `Path=/api/laviagent`). Chặn POST từ origin khác (không cho trang khác tiêu hạn mức).
 - **Thời gian chờ chat:** 15 giây cho chunk chữ đầu tiên (model kẹt thì bỏ sớm) và 30 giây cho cả câu trả lời, đặt trong `chat-handler.ts`. Hết giờ, server đổi chunk `abort` thành chunk `error` có `reason: "timeout"` để trình duyệt hiện câu "LaviAgent nghĩ hơi lâu…"; người dùng bấm Dừng thì không coi là lỗi.
-- **Log mỗi request** (`server/log.ts`, `stream-outcome.ts`): `operation`, `provider`, `model` (đọc từ env lúc chạy), `firstChunkMs`, `totalMs`, `outcome` ∈ `completed` · `first_chunk_timeout` · `total_timeout` · `provider_error` · `empty` (info, warn, warn, error). Lỗi provider log thêm `statusCode` và gợi ý: 400 (tuỳ chọn model không hỗ trợ, ví dụ `GEMINI_THINKING`), 404 (model đã ngừng), 429 (hạn mức), 503 (model quá tải phía Google). Người dùng bấm Dừng: không log.
+- **Log mỗi request** (`server/log.ts`, `stream-outcome.ts`): `operation`, `provider`, `model` (đọc từ env lúc chạy), `firstChunkMs`, `totalMs`, `outcome` ∈ `completed` · `truncated` · `first_chunk_timeout` · `total_timeout` · `provider_error` · `empty` (`completed` info, `provider_error` error, còn lại warn), thêm `fallback: true` khi model dự phòng trả lời và `cachedInputTokens`. Lỗi provider log thêm `statusCode` và gợi ý: 400 (tuỳ chọn model không hỗ trợ, ví dụ `GEMINI_THINKING`), 404 (model đã ngừng), 429 (hạn mức), 503 (model quá tải phía Google). Người dùng bấm Dừng: không log.
 - **Lúc khởi động** (`src/instrumentation.ts`): log info khi `GEMINI_MODEL` khác mặc định (biết ngay `.env.local` có đè hay không), cảnh báo khi `LAVIAGENT_DEMO_VO_SO` bật, info khi chạy offline.
 - **Không lưu ảnh, không log ảnh, nội dung chat hay key.** Log chỉ có tên, mã trạng thái và thời gian.
 
@@ -79,7 +84,11 @@ UI (client) ──fetch──▶ /api/laviagent/analyze ─┐
 
 `/laviagent` là một khung chat kiểu ChatGPT/Gemini: vào là chat được ngay, không bắt buộc chụp ảnh. Ô nhập cố định ở đáy (chọn ảnh, chụp ảnh `capture="environment"`, gửi), có `safe-area`; khung chính bám theo `visualViewport` (iOS) và `interactiveWidget: resizes-content` (Android) để bàn phím ảo không che ô nhập.
 
-- **Trạng thái trống** (chưa có tin): lời chào linh vật, khu kéo-thả/chụp ảnh và ảnh mẫu đặt cạnh nhau trên desktop (rộng `max-w-5xl`, là điểm chính khi demo), chip chất liệu, chip câu hỏi gợi ý, câu quyền riêng tư.
+- **Trạng thái trống** (chưa có tin, `empty-state.tsx`): một cột hẹp (`max-w-xl`) ở giữa khung, vừa một màn hình điện thoại 360px kể cả ô nhập. Thứ tự: linh vật + một câu chào ngắn; câu hỏi chính "Bạn định bỏ đi món đồ nào?" và một câu dẫn; hai nút **Chụp ảnh** (chính) / **Chọn ảnh** (một hàng trên điện thoại), desktop thêm chữ "hoặc kéo thả ảnh vào đây" và cả vùng nhận ảnh thả vào (viền đứt Emerald khi đang kéo); một hàng 5 ảnh mẫu nhỏ; 3 câu hỏi gợi ý dạng danh sách; câu quyền riêng tư. Bỏ hẳn khung kéo-thả lớn, chip chất liệu (trùng với ảnh mẫu, vẫn có trong card chọn chất liệu) và nhãn chữ in hoa, vì ô nhập ở dưới đã có nút ảnh và camera.
+- **Luồng chữ:** chỉ tự cuộn khi người dùng ở gần đáy (≤ 80 px); cuộn lên đọc lại thì không bị kéo xuống mà có nút nổi "Tin mới" (`FiArrowDown`). Người dùng vừa gửi tin thì luôn cuộn xuống. `aria-busy` trên `role="log"` khi đang stream (trình đọc màn hình đợi trọn câu).
+- **Trong lúc chờ và stream:** dòng trạng thái có chữ (`StatusLine`: "đang đọc câu hỏi…", sau 3 giây "đang tìm ý tưởng phù hợp…", sau 8 giây "mạng hơi chậm…"); con trỏ nhấp nháy ở cuối câu đang viết (tĩnh khi `prefers-reduced-motion`); các khối đã xong được `memo`, chỉ khối cuối render lại.
+- **Thử lại:** câu trả lời lỗi hoặc rỗng (`timeout`, `network`, `unavailable`) để lại dòng "Câu trả lời chưa tới được." và nút **Thử lại** (`chat.regenerate()`, hỏi lại đúng câu đó). Không có cho `rate_limited`, `too_long`, `invalid_image`.
+- **Bong bóng:** người dùng nền `mint-mist`, chữ `charcoal`, avatar `deep-blue`; chữ cả hai bong bóng 15 px trên điện thoại, 14 px từ `sm`. Đoạn Cẩm nang được dẫn hiện chip "Cẩm nang · Trang N" mở `/cam-nang/trang/<mã>`.
 - **Ảnh** chọn/chụp/kéo-thả nằm chờ trong ô nhập (bước "xem lại"), gửi kèm câu hỏi tuỳ ý. Gửi đi: tin của người dùng chỉ hiện thumbnail ~96px; ảnh ~1024px chỉ tới `/analyze`; trả lời là **card kết quả** do client tạo (data part `data-analysis`; ADR-024 mục 7: client tạo card, không dùng tool calling): chất liệu, độ tin cậy, "Không đúng? Sửa lại" (chọn lại ngay trong card), lưu ý an toàn, tiềm năng tái chế, ý tưởng có lọc độ khó ngay trong tin, KIT, workshop. Câu hỏi gõ kèm ảnh được hỏi ngay sau card, khi đã biết chất liệu.
 - **Chip chất liệu / ảnh mẫu** = gửi một tin (không gọi API, dữ liệu cố định).
 - **Đồ nguy hại** → card `data-hazard`; **không nhận diện được / lỗi / timeout / offline / vượt giới hạn** → card `data-picker` (chọn chất liệu hoặc ảnh mẫu ngay trong tin; offline hiện như thông tin, không như lỗi).
@@ -116,7 +125,7 @@ Mini card "Gợi ý từ LaviAgent" trên trang sản phẩm/KIT: **chưa làm**
 
 Mọi tệp ở `apps/web/src/features/laviagent/data/` đều được kiểm tra bằng Zod lúc build và bằng test `catalog.spec.ts` (`npx turbo run test --filter=@lavieco/web`). Sửa sai định dạng thì build/test báo lỗi, không lọt ra người xem.
 
-- `materials.json`: 5 vật liệu cố định (`plastic_bottle`, `aluminum_can`, `paper_box`, `glass_jar`, `shell`). Thêm vật liệu mới cần sửa `MATERIAL_IDS` trong `schemas.ts` và prompt phân loại.
+- `materials.json`: 5 vật liệu cố định (`plastic_bottle`, `aluminum_can`, `paper_box`, `glass_jar`, `shell`). Thêm vật liệu mới cần sửa `MATERIAL_IDS` trong `schemas.ts` và prompt phân loại. `sample.listed: false` ẩn ảnh mẫu của một vật liệu khỏi các hàng ảnh mẫu (vật liệu vẫn được nhận diện): thủy tinh đang ẩn từ 28/11/2026 vì thủy tinh vỡ là đồ nguy hại.
 - `ideas.json`: `id` là slug URL (không đổi sau khi đã chia sẻ), `difficulty` ∈ `easy|medium|advanced`, `kitId` phải có trong `kits.json`. Mỗi vật liệu 2–3 ý tưởng (test kiểm tra).
 - `kits.json`: giá là số nguyên VND, hiển thị kèm "Giá tham khảo; giá chốt do đội LAVIECO xác nhận" (BR-10).
 - `fallback-answers.json`: chip gợi ý + câu trả lời viết sẵn; được dùng thẻ `[[idea:<id>]]`, `[[kit:<id>]]` (test kiểm tra id có thật).
@@ -125,7 +134,7 @@ Mọi tệp ở `apps/web/src/features/laviagent/data/` đều được kiểm t
 
 | Tệp | Tỉ lệ | Kích thước khuyến nghị |
 |---|---|---|
-| `public/images/laviagent/samples/plastic-bottle.jpg`, `aluminum-can.jpg`, `paper-box.jpg`, `glass-jar.jpg`, `shell.jpg` | 4:5 dọc | 800 × 1000 px, ≤ 200 KB |
+| `public/images/laviagent/samples/*-photo.jpg` (ảnh chụp thật của chai nhựa, lon nhôm, hộp giấy, vỏ sò, từ 28/11/2026; bản minh hoạ cũ không đuôi `-photo` được giữ cho lịch sử trò chuyện đã lưu, và `glass-jar.jpg` đang ẩn) | 4:5 dọc | 800 × 1000 px, ≤ 200 KB; hiển thị cắt vuông ở màn mở đầu nên đặt món đồ ở giữa |
 | `public/images/laviagent/ideas/<id ý tưởng>.jpg` (13 tệp, tên = `id` trong `ideas.json`, riêng `ong-but-chu-heo.jpg`) | 4:3 | 1200 × 900 px, ≤ 250 KB |
 | `public/images/laviagent/kits/<id KIT>.jpg` (4 tệp) | 16:10 | 1200 × 750 px, ≤ 250 KB |
 | Ảnh từng bước (tuỳ chọn, trường `steps[].image`) | 16:10 | 1200 × 750 px |
@@ -135,11 +144,13 @@ Mọi tệp ở `apps/web/src/features/laviagent/data/` đều được kiểm t
 ## 6. Lộ trình nâng cấp
 
 1. **Cẩm nang xanh số (nội dung)** — **đã làm** (ADR-0029): trang ảnh có chữ, phiên bản cả cuốn. "Hỏi LaviAgent về trang này" mở `/laviagent?cam-nang=<mã trang>` (điểm bấm có thể thêm `&goi-y=<câu gợi ý>`, chỉ điền sẵn vào ô nhập, không tự gửi); chat gửi `context.handbookPage`, `handbookPagePassage` lấy chữ trang (tối đa 2 500 ký tự) qua `contentClient().getPublishedHandbookPage`. Toàn bộ chữ đã xuất bản có sẵn theo trang ở `GET /internal/v1/published-handbook/text` (`getHandbookText`) cho bước RAG dưới.
-2. **RAG trên Cẩm nang** (`TODO(laviagent-rag)`, `handbook-knowledge-source.ts`):
-   - Job chia mỗi trang đã xuất bản thành đoạn ~300–500 token, giữ `chapterId`, `pageId`, `revision`, `accessLevel`, thẻ vật liệu.
-   - Tạo embedding (Gemini hoặc mô hình riêng), lưu vào collection `handbook_chunks` với chỉ mục **MongoDB Atlas Vector Search** (đã dùng Atlas).
-   - Đánh lại chỉ mục theo outbox xuất bản của `content-service`; chỉ nội dung `published` (S3).
-   - `searchContext` nhúng câu hỏi, chạy `$vectorSearch` (lọc vật liệu, `accessLevel`), trả đoạn kèm nguồn. Thêm vào `CompositeKnowledgeSource` là xong; prompt đã có mục "Tư liệu tham khảo". Lúc này tách `laviagent-service` (ADR-024).
+2. **RAG trên Cẩm nang** — **đã làm** (ADR-0031, vận hành: `docs/runbooks/handbook-rag.md`). Lập chỉ mục và tìm kiếm ở `content-service`, không tách `laviagent-service`:
+   - `handbook_chunks` (`docs/03` §5.1): mỗi trang một đoạn, trang dài cắt 800–1.200 ký tự có chồng lấn; embedding `gemini-embedding-2` 768 chiều (tác vụ ghi trong chữ vì model này không nhận `task_type`), gọi theo batch, bỏ qua đoạn có `textHash` không đổi.
+   - Outbox `handbook.index` sau mỗi lần xuất bản/khôi phục; xoá đoạn của trang bị gỡ. Backfill `npm run handbook:rag -w @lavieco/content-service -- reindex`; admin `/handbook/history` có nút "Lập chỉ mục lại" (`handbook:publish`, audit).
+   - Atlas Vector Search (cosine, filter `accessLevel`), định nghĩa ở `services/content-service/migrations/search-indexes/`. `POST /internal/v1/published-handbook/passages/search { query, material?, limit }` trả tối đa 5 đoạn có điểm ≥ `HANDBOOK_RAG_MIN_SCORE`, mỗi trang một đoạn, kèm mã trang, số trang, chương.
+   - `web` (`HandbookKnowledgeSource`): chờ tối đa 1,5 giây; lỗi hoặc 503 (MongoDB local, chưa có khoá) thì chấm điểm từ khoá trên chữ đã cache (`utils/keyword-passages.ts`, tag `content:handbook`); vẫn lỗi thì chat chạy bình thường và log warn.
+   - Eval: `services/content-service/src/test/eval/handbook-rag.eval.json` + `npm run handbook:rag -w @lavieco/content-service -- eval` (recall@5, MRR).
+   - Còn mở: thẻ vật liệu cho đoạn văn (hiện tên chất liệu được ghép vào câu hỏi); `accessLevel` member/premium khi LaviAgent có đăng nhập.
 3. **Mô hình riêng của LAVIECO** (`TODO(laviagent-own-model)`, `lavieco-model-provider.ts`):
    - Phân loại ảnh: fine-tune trên ảnh đội gán nhãn (5 vật liệu + đồ nguy hại); có thể giữ Gemini làm dự phòng.
    - Chat: mô hình nhỏ đã tinh chỉnh theo giọng LaviAgent, phục vụ qua endpoint tương thích OpenAI (vLLM/llama.cpp/Ollama) trên mạng riêng; `streamText` + `@ai-sdk/openai-compatible` + `toUIMessageStream` như `GeminiProvider`.
@@ -157,6 +168,7 @@ Mọi tệp ở `apps/web/src/features/laviagent/data/` đều được kiểm t
    curl -s -H "x-goog-api-key: $GEMINI_API_KEY" "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" | grep '"name"'
    ```
    Chọn một model có `generateContent` trong `supportedGenerationMethods`, bỏ tiền tố `models/`, rồi đặt vào `GEMINI_MODEL`. Lưu ý `.env.local` đã có dòng `GEMINI_MODEL=` thì giá trị đó thắng giá trị mặc định trong code.
-6. Không có mạng khi thuyết trình: `LAVIAGENT_DEMO_MODE=offline`.
+6. **Model dự phòng:** đặt `GEMINI_FALLBACK_MODEL` (vd `gemini-3.5-flash-lite`): model chính bị 429/5xx hoặc chậm thì model này trả lời (§2). Để trống là tắt.
+7. Không có mạng khi thuyết trình: `LAVIAGENT_DEMO_MODE=offline`.
 
 **Lưu ý dữ liệu:** ở gói miễn phí, Google có thể dùng nội dung gửi lên (ảnh, câu hỏi) để cải thiện sản phẩm của họ. Với người dùng thật (nhất là học sinh), cân nhắc gói trả phí hoặc mô hình riêng trước khi mở rộng; trang đã ghi rõ ảnh không được LAVIECO lưu lại.

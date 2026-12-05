@@ -19,10 +19,10 @@
       ],
       "recyclePotential": 92,
       "sample": {
-        "image": "/images/laviagent/samples/plastic-bottle.jpg",
-        "alt": "Ảnh mẫu: một chai nước nhựa trong suốt đã uống hết",
+        "image": "/images/laviagent/samples/plastic-bottle-photo.jpg",
+        "alt": "Ảnh mẫu: nhiều chai nước nhựa trong suốt đã uống hết, nắp xanh và vàng",
         "shape": "Chai trụ tròn khoảng 500 ml, có nắp vặn",
-        "condition": "Còn nguyên, sạch, đã bóc nhãn một phần",
+        "condition": "Còn nguyên, rỗng, đã bóc nhãn",
         "confidence": 0.94
       }
     },
@@ -35,10 +35,10 @@
       "keywords": ["lon", "lon bia", "lon nước ngọt", "lon nhôm", "nhôm", "vỏ lon"],
       "recyclePotential": 85,
       "sample": {
-        "image": "/images/laviagent/samples/aluminum-can.jpg",
-        "alt": "Ảnh mẫu: một lon nước ngọt bằng nhôm",
+        "image": "/images/laviagent/samples/aluminum-can-photo.jpg",
+        "alt": "Ảnh mẫu: nhiều lon nhôm đã uống hết, bị bóp móp",
         "shape": "Lon trụ 330 ml, nắp giật còn gắn",
-        "condition": "Thân lon còn phẳng, không móp",
+        "condition": "Rỗng, thân lon đã bị bóp móp",
         "confidence": 0.91
       }
     },
@@ -60,10 +60,10 @@
       ],
       "recyclePotential": 88,
       "sample": {
-        "image": "/images/laviagent/samples/paper-box.jpg",
-        "alt": "Ảnh mẫu: một hộp giấy carton nhỏ đã mở nắp",
-        "shape": "Hộp chữ nhật, carton một lớp",
-        "condition": "Khô, sạch, góc hộp còn vuông",
+        "image": "/images/laviagent/samples/paper-box-photo.jpg",
+        "alt": "Ảnh mẫu: một thùng đựng nhiều hộp carton đã gấp dẹp",
+        "shape": "Hộp và tấm carton sóng",
+        "condition": "Khô, đã gấp dẹp, còn dính băng keo",
         "confidence": 0.9
       }
     },
@@ -80,6 +80,7 @@
         "alt": "Ảnh mẫu: một hũ thủy tinh rỗng có nắp kim loại",
         "shape": "Hũ trụ thấp khoảng 300 ml, nắp vặn kim loại",
         "condition": "Nguyên vẹn, đã rửa sạch",
+        "listed": false,
         "confidence": 0.89
       }
     },
@@ -126,10 +127,10 @@
       },
       "recyclePotential": 95,
       "sample": {
-        "image": "/images/laviagent/samples/shell.jpg",
-        "alt": "Ảnh mẫu: một nắm vỏ sò đã rửa sạch",
-        "shape": "Vỏ sò hai mảnh, cỡ 3–5 cm",
-        "condition": "Đã rửa sạch, vài vỏ sứt mép",
+        "image": "/images/laviagent/samples/shell-photo.jpg",
+        "alt": "Ảnh mẫu: nhiều vỏ sò điệp trắng đã làm sạch",
+        "shape": "Vỏ sò điệp hình quạt, cỡ 6–9 cm",
+        "condition": "Đã làm sạch, còn nguyên",
         "confidence": 0.87
       }
     }

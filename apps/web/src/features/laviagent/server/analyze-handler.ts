@@ -84,17 +84,25 @@ export async function handleAnalyze(request: Request): Promise<Response> {
   if (isOffline(provider)) return respond({ status: "offline" }, session.setCookie);
 
   const timeout = AbortSignal.timeout(ANALYZE_TIMEOUT_MS);
+  // The model that answered: GEMINI_FALLBACK_MODEL when the first one failed or was slow.
+  let answeredBy: { model: string; fallback: boolean } | null = null;
   const report = (outcome: StreamOutcome) =>
     logOutcome("analyze", {
       provider: provider.id,
-      model: provider.model,
+      model: answeredBy?.model ?? provider.model,
+      fallback: answeredBy?.fallback,
       outcome,
       totalMs: Date.now() - startedAt,
     });
   try {
     const result = await provider.classifyImage(
       { mediaType, bytes },
-      { signal: AbortSignal.any([timeout, request.signal]) },
+      {
+        signal: AbortSignal.any([timeout, request.signal]),
+        onModel: (model, fallback) => {
+          answeredBy = { model, fallback };
+        },
+      },
     );
     report("completed");
     return respond({ status: "ok", result: settle(result) }, session.setCookie);

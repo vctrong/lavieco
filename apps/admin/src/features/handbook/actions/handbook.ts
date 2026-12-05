@@ -130,6 +130,18 @@ export async function restoreVersion(
   );
 }
 
+/** "Lập chỉ mục lại" (ADR-0031): content-service re-embeds the published book, audited. */
+export async function rebuildAgentIndex(): Promise<HandbookResult> {
+  return guarded(
+    () =>
+      callHandbook("handbook.reindex", async (token, id) => {
+        await contentClient().rebuildHandbookIndex(token, id);
+        return undefined;
+      }),
+    unavailable,
+  );
+}
+
 export async function createUpload(input: unknown): Promise<HandbookResult<HandbookUpload>> {
   const parsed = handbookUploadCreateSchema.safeParse(input);
   if (!parsed.success) return invalid;

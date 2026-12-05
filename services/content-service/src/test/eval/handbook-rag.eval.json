@@ -1,0 +1,47 @@
+{
+  "description": "LaviAgent questions → handbook pages that should answer them (ADR-0031). Fill `expected` with page keys of the PUBLISHED book (npm run handbook:rag -- stats, or the reader URL /cam-nang/trang/<key>); questions with an empty list are skipped. Run: npm run handbook:rag -w @lavieco/content-service -- eval",
+  "questions": [
+    { "question": "Làm sạch vỏ sò thế nào cho hết mùi tanh?", "material": "Vỏ sò", "expected": [] },
+    {
+      "question": "Vì sao nên tái chế vỏ hải sản thay vì vứt đi?",
+      "material": "Vỏ sò",
+      "expected": []
+    },
+    {
+      "question": "Làm tranh ghép từ vỏ sò cần những dụng cụ gì?",
+      "material": "Vỏ sò",
+      "expected": []
+    },
+    { "question": "Bột vỏ sò dùng để làm gì?", "material": "Vỏ sò", "expected": [] },
+    { "question": "Phân loại rác tại nhà bắt đầu từ đâu?", "expected": [] },
+    { "question": "Rác nào không được tự tái chế ở nhà?", "expected": [] },
+    { "question": "Pin cũ và bóng đèn hỏng nên xử lý ra sao?", "expected": [] },
+    { "question": "Trẻ em dùng súng keo nóng cần lưu ý an toàn gì?", "expected": [] },
+    {
+      "question": "Chai nhựa cũ có thể làm thành chậu cây không?",
+      "material": "Chai nhựa",
+      "expected": []
+    },
+    {
+      "question": "Lon nhôm cắt ra có nguy hiểm không, làm sao cho an toàn?",
+      "material": "Lon nhôm",
+      "expected": []
+    },
+    {
+      "question": "Hộp giấy sữa tái chế được thành đồ gì?",
+      "material": "Hộp giấy",
+      "expected": []
+    },
+    {
+      "question": "Lọ thủy tinh làm đèn trang trí như thế nào?",
+      "material": "Lọ thủy tinh",
+      "expected": []
+    },
+    { "question": "LAVIECO là gì và làm gì ở Cần Thơ?", "expected": [] },
+    { "question": "Giáo dục mỹ thuật xanh nghĩa là gì?", "expected": [] },
+    { "question": "Làm sao để tổ chức một buổi workshop tái chế cho lớp học?", "expected": [] },
+    { "question": "Giảm rác thải nhựa trong sinh hoạt hằng ngày bằng cách nào?", "expected": [] },
+    { "question": "Màu vẽ nào an toàn khi tô lên đồ tái chế?", "expected": [] },
+    { "question": "Làm xong sản phẩm thì bảo quản thế nào cho bền?", "expected": [] }
+  ]
+}

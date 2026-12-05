@@ -17,20 +17,15 @@ export const TEXT = {
     price: (value: number) => `${value.toLocaleString("vi-VN")} đ`,
 
     home: {
-      kicker: "Nº 07 · Trợ lý tái chế sáng tạo",
-      greeting:
-        "Chào bạn! Mình là LaviAgent. Đừng vội vứt đi, cho mình xem món đồ, mình gợi ý nó có thể thành gì nhé.",
-      title: "Chụp món đồ sắp vứt, nhận ý tưởng sáng tạo ngay",
-      lead: "Gửi ảnh, chọn chất liệu, hoặc cứ hỏi mình bằng lời: chai nhựa, lon nhôm, hộp giấy, hũ thủy tinh hay vỏ sò đều được.",
-      dropTitle: "Kéo và thả ảnh món đồ vào đây",
-      dropHint: "Ảnh rõ, đủ sáng, một món đồ ở giữa khung. JPG, PNG, WebP hoặc HEIC.",
-      dropActive: "Thả ảnh để LaviAgent xem nhé",
+      hello: "Chào bạn, mình là LaviAgent.",
+      title: "Bạn định bỏ đi món đồ nào?",
+      lead: "Gửi ảnh món đồ, mình gợi ý nó có thể thành gì. Hỏi bằng lời cũng được.",
       takePhoto: "Chụp ảnh",
-      choosePhoto: "Chọn ảnh từ máy",
-      quickMaterials: "Hoặc chọn nhanh chất liệu",
+      choosePhoto: "Chọn ảnh",
+      dropHint: "hoặc kéo thả ảnh vào đây",
+      dropActive: "Thả ảnh vào đây để LaviAgent xem",
+      samplesTitle: "Chưa có món nào trong tay? Thử ảnh mẫu",
       quickQuestions: "Hoặc hỏi thử",
-      samplesTitle: "Thử với ảnh mẫu",
-      samplesHint: "Không cần ảnh của bạn: bấm một ảnh mẫu để xem LaviAgent hoạt động.",
       privacy: "Ảnh không được lưu trên máy chủ. Lịch sử chỉ lưu trên thiết bị của bạn.",
     },
     steps: [
@@ -161,7 +156,19 @@ export const TEXT = {
       attachmentAlt: "Ảnh bạn sắp gửi",
       sentImageAlt: "Ảnh món đồ bạn đã gửi",
       suggestionsLabel: "Câu hỏi gợi ý",
-      typing: "LaviAgent đang trả lời…",
+      /** While waiting for the first word; each line after STATUS_LINE_STEPS_MS. */
+      statusLine: [
+        "LaviAgent đang đọc câu hỏi…",
+        "LaviAgent đang tìm ý tưởng phù hợp…",
+        "Mạng hơi chậm, bạn chờ mình chút nhé…",
+      ],
+      newMessages: "Tin mới",
+      retry: "Thử lại",
+      retryHint: "Câu trả lời chưa tới được.",
+      truncatedNote:
+        "Câu trả lời hơi dài nên bị cắt bớt. Bạn nhắn “nói tiếp” để xem phần còn lại nhé.",
+      handbookChip: (number: number) => `Cẩm nang · Trang ${number}`,
+      handbookChipHint: "Mở trang Cẩm nang",
       stop: "Dừng",
       tooLong: (max: number) => `Tin nhắn dài quá, bạn rút gọn dưới ${max} ký tự nhé.`,
       errors: {

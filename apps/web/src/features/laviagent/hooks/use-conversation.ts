@@ -56,6 +56,13 @@ export function chatFailureOf(error: Error | undefined): ChatFailure | null {
   return error.name === "TypeError" ? "network" : "unavailable";
 }
 
+/** Failures where asking again can help (not a quota, a too-long message or a bad image). */
+export const RETRYABLE_FAILURES: ReadonlySet<ChatFailure> = new Set([
+  "timeout",
+  "network",
+  "unavailable",
+]);
+
 export const textMessage = (
   role: "user" | "assistant",
   text: string,
@@ -111,9 +118,12 @@ export function currentMaterial(messages: readonly AgentMessage[]): MaterialId |
 function forModel(messages: readonly AgentMessage[]) {
   return messages.slice(-CHAT_HISTORY_LIMIT).map((message) => ({
     ...message,
-    parts: message.parts.map((part) =>
-      part.type === "file" ? { type: "text" as const, text: t.photoMarker } : part,
-    ),
+    parts: message.parts
+      // The sources list is for the chips only; the server rebuilds its own context.
+      .filter((part) => part.type !== "data-sources")
+      .map((part) =>
+        part.type === "file" ? { type: "text" as const, text: t.photoMarker } : part,
+      ),
   }));
 }
 
@@ -184,6 +194,19 @@ class AgentConversation {
     this.stoppedByUser = false;
     this.callbacks.onFailure(null);
     void this.chat.sendMessage({ text });
+  }
+
+  /**
+   * "Thử lại": asks the same question again after a failed or empty answer. The empty
+   * answer was already dropped by `recover`, so the thread ends with the question and
+   * `regenerate` simply resends it.
+   */
+  retry() {
+    if (this.chat.messages.at(-1)?.role !== "user") return;
+    this.recovered = false;
+    this.stoppedByUser = false;
+    this.callbacks.onFailure(null);
+    void this.chat.regenerate();
   }
 
   stop() {
@@ -332,10 +355,11 @@ class AgentConversation {
     const messages = this.chat.messages;
     const last = messages.at(-1);
     // Only an empty model answer is dropped, never a card (cards have no text either).
+    // Its sources list does not make it a card.
     const emptyAnswer =
       last?.role === "assistant" &&
       textOf(last) === "" &&
-      last.parts.every((part) => !part.type.startsWith("data-"));
+      last.parts.every((part) => !part.type.startsWith("data-") || part.type === "data-sources");
     const kept = emptyAnswer ? messages.slice(0, -1) : messages;
     const lastUser = kept.at(-1);
     const question = lastUser?.role === "user" ? normalizeSearchText(textOf(lastUser)) : "";
@@ -403,10 +427,12 @@ export function useConversation(
     [conversation],
   );
   const stop = useCallback(() => conversation.stop(), [conversation]);
+  const retry = useCallback(() => conversation.retry(), [conversation]);
 
   return {
     chat: conversation.chat,
     failure,
+    retry,
     analyzing,
     ask,
     send,

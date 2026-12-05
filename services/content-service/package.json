@@ -13,6 +13,7 @@
     "test:int": "vitest run --config vitest.int.config.ts",
     "db:migrate": "node --env-file-if-exists=.env.local dist/cli/migrate.js",
     "media:setup": "node --env-file-if-exists=.env.local dist/cli/media-setup.js",
+    "handbook:rag": "node --env-file-if-exists=.env.local --enable-source-maps -r @swc-node/register src/cli/handbook-rag.ts",
     "gen:openapi": "node dist/openapi.js"
   },
   "dependencies": {

@@ -3,7 +3,13 @@
  * "Dừng" is not an incident, a server timeout is, and a provider error carries its status.
  */
 export type StreamOutcome =
-  "completed" | "stopped" | "first_chunk_timeout" | "total_timeout" | "provider_error" | "empty";
+  | "completed"
+  | "truncated"
+  | "stopped"
+  | "first_chunk_timeout"
+  | "total_timeout"
+  | "provider_error"
+  | "empty";
 
 /** Abort reasons the handlers set on their own controller. */
 export const TIMEOUT_REASONS = {
@@ -22,6 +28,8 @@ export type StreamFacts = {
   timeoutReason: string | null;
   /** The browser went away or the visitor pressed "Dừng". */
   clientAborted: boolean;
+  /** The model stopped at its output token cap (finishReason "length"). */
+  truncated?: boolean;
 };
 
 export function classifyStreamEnd(facts: StreamFacts): StreamOutcome {
@@ -31,7 +39,8 @@ export function classifyStreamEnd(facts: StreamFacts): StreamOutcome {
   if (facts.clientAborted) return "stopped";
   if (facts.sawError) return "provider_error";
   if (facts.aborted) return "stopped";
-  return facts.sawText ? "completed" : "empty";
+  if (!facts.sawText) return "empty";
+  return facts.truncated ? "truncated" : "completed";
 }
 
 /** Log level per outcome: nothing for a stop, warn for timeouts and empty answers. */
